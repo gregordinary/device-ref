@@ -158,15 +158,19 @@ checksum = crc32(fit) ^ 0xffffffff        # crc32: the standard reflected CRC-32
 ```
 
 The vendor U-Boot's upgrade handler finds the firmware entry by its table-of-contents
-identifier. It checks the `HDR2` magic, then the checksum. It never reads the certificate
-entries, and the vendor U-Boot has no code to parse them [measured, 2026-12-05][DUMP2]. A wrong
-magic prints `read trx magic error`. A wrong checksum prints `crc check error`. A pass prints
-`CRC check success, start imageUpgrade` [measured, 2026-12-05][DUMP2].
+identifier and checks the `HDR2` magic. It never reads the certificate entries, and the vendor
+U-Boot has no code to parse them [measured, 2026-12-05][DUMP2]. A wrong magic prints
+`read trx magic error`.
 
-The handler writes the image once the checksum passes, and runs no signature check of its own.
-It erases and writes the slot through no secure-monitor call [measured, 2026-12-05][DUMP2]. The
-signature check in [image verification](#image-verification) is enforced only at boot, when
-`bootcmd` runs `flash imgread`. An image the handler accepts still meets BL31 there.
+It then authenticates the image through BL31, by one secure-monitor call, the same signature
+check as the stock boot path [measured, 2026-12-05][DUMP2]. On the W25N04KV unit, an unsigned
+but well-formed image was refused here with `BL31: Failed to verify image id 5`
+[measured, 2026-12-05][STOCKLOG2]. That came before any checksum or write.
+
+Only a signed image reaches the checksum. A wrong checksum prints `crc check error`, and a pass
+prints `CRC check success, start imageUpgrade`, after which the handler erases and writes the
+slot [measured, 2026-12-05][DUMP2]. The checksum is an integrity check, not a substitute for
+the [signature](#image-verification).
 
 > [!CAUTION]
 > The same handler has a one-time eFuse key-programming path, reached by an upload named
@@ -216,6 +220,11 @@ limit from the switch [reported][SDR].
 > **Start a `tftpboot` within a few seconds of interrupting autoboot.** Started later, or after
 > other commands, the transfer stalls at `Loading: T T T` [consensus][T345][T699][T2298].
 > Starting over from a reset clears it.
+
+In server mode it negotiates no block-size option and re-acknowledges within about 2 ms, so a
+client must answer each 512-byte block at once [measured, 2026-12-05][STOCKLOG2]. A large
+transfer is unreliable in either direction, and the `ecnt_eth` driver can fault under one
+[measured, 2026-12-05][STOCKLOG2].
 
 ## The vendor bad-block area
 

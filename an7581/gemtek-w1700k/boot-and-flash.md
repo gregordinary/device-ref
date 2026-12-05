@@ -69,9 +69,30 @@ A key pressed before the `Hit any key to stop autoboot` line hung the reference 
 U-Boot twice, after it printed `usxgmii_pcs_int en 1`. Only a power cycle recovered it
 [measured, 2026-12-04, AXON 2.5][STOCKLOG]. Wait for the countdown before pressing a key.
 
+The reference unit's AXON 2.5 also lists `crc32`, `cmp`, `cp`, `mm`, `nm`, `mtd`, `mtdparts`,
+`fdt`, `go`, `ping`, `source` and `loads`. It adds two vendor commands, `fip_test` and
+`sr_test`. It lists no `tftpput`, `sha1sum`, `hash` or `nand`
+[measured, 2026-12-04, AXON 2.5][STOCKLOG]. Built with SHA-256, `hash` or `sha1sum`, U-Boot
+2014.04 prints a checksum as `crc32 for <start> ... <end> ==> <crc>`. Built with none of them,
+it prints `CRC32 for` [source][UBOOT2014]. The form the vendor U-Boot prints is unrecorded, so
+a parser of its `crc32` output accepts both.
+
 `flash` takes `init`, `erase`, `read`, `write`, `dumpbmt` and `imgread` [reported][T98]. Its
-offsets are logical: the vendor U-Boot passes each through its bad-block table, as the stock
-kernel does (see [skipped blocks](#skipped-blocks)) [inferred].
+offsets are logical: the vendor driver passes each block through its bad-block tables, as the
+stock kernel does (see [skipped blocks](#skipped-blocks)) [source][NANDDRV]. Each command
+takes the flash offset first [measured, 2026-12-04, AXON 2.5][INSTALLLOG][BMTREAD]:
+
+| Command | It prints |
+|---|---|
+| `flash read <offset> <length> <address>` | `read: src=<offset>, len=<length>, dst=<address>` |
+| `flash write <offset> <length> <address>` | `write: src=<address>, len=<length>, dst=<offset>`, then a row of dots |
+| `flash erase <offset> <length>` | `erase: addr=<offset>, len=<length>` |
+
+`flash write` programs pages without erasing them, so a write follows a `flash erase` of the
+same range [source][NANDDRV]. When a page fails to program, the driver prints
+`write fail at page: <n>`, moves the block's data to a pool block, and prints
+`Update BMT success` or `Update BMT fail` [source][NANDDRV]. A read can retire a block too
+(see [reads that retire a block](#reads-that-retire-a-block)).
 
 ### Image verification
 
@@ -151,17 +172,22 @@ stock kernel runs the same table code, and prints the same pool size
   [consensus][T143][T2743][SDR]. On the reference unit's W25N04LV it prints
   `bmt pool size: 163`: 163 blocks of 256 KiB, `0x1d74_0000` to the end
   [measured, 2026-12-04, AXON 2.5][STOCKLOG][BMTREAD].
-- **Table:** a block that starts `RAWB` with a checksum holds the bad-block table. The
-  last block holds the `BMT` header [reported][T3039][T3514].
-- **Rewrite:** if the vendor U-Boot finds no valid `RAWB` table in the pool at boot, it
-  erases the pool and writes a new table [reported][T3039][T3086].
+- **Tables:** the pool's first good block holds `RAWB`, the list of factory-bad blocks. Its
+  last good block holds `BMT`, the list of blocks retired into the pool [source][NANDDRV],
+  [reported][T3039][T3514]. Their formats are under [table formats](#table-formats).
+- **Rewrite:** finding no valid `RAWB` in the pool at boot, the vendor U-Boot erases the
+  pool and writes a new table [reported][T3039][T3086], [source][NANDDRV].
 
 On a unit with no bad block, the stock partitions end at `0x1be0_0000`, and nothing stock
 stores lies in the 66 MiB above it [consensus][T573][T3332][SDR]. Each bad block below that
-point moves the end up one block (see [skipped blocks](#skipped-blocks)). The table's code in
-an Airoha vendor kernel caps the pool at 250 blocks, `MAX_BMT_SIZE` [reported][T3086]. Both
-pool sizes fit a pool of 8% of the flash's blocks, held to that cap [inferred]. That rule
-gives 163 of 2048 blocks, and 250 in place of 327 of 4096.
+point moves the end up one block (see [skipped blocks](#skipped-blocks)).
+
+The vendor driver sizes the pool as it starts. It counts good blocks down from the last block
+until the count reaches 8% of the flash's blocks. The pool is every block it passed
+[source][NANDDRV]. A pool over an eighth of the flash stops it from starting, and it caps the
+pool at 250 blocks [source][NANDDRV], [reported][T3086]. A W25N04KV's pool is therefore 250
+blocks. With its top 163 blocks good, a W25N04LV's pool is 163, and one larger for each bad
+block among them.
 
 > [!CAUTION]
 > **Keep every partition the vendor U-Boot does not own below `0x1be0_0000`.** Data in the
@@ -169,38 +195,121 @@ gives 163 of 2048 blocks, and 250 in place of 327 of 4096.
 > reserves all 66 MiB from `0x1be0_0000`: 528 blocks of 128 KiB, or 264 of 256 KiB
 > [source][DTS].
 
+### Table formats
+
+Both tables start at byte 0 of page 0 of their block, in the page's data. The driver finds
+`RAWB` by scanning up from the pool's first block, and `BMT` by scanning down from the last.
+Each scan passes over a block whose OOB byte 0 or 1 is not `ff`. It takes the first block
+whose page carries the signature and a valid checksum [source][NANDDRV].
+
+| Bytes | `RAWB` field |
+|---|---|
+| 0 to 3 | `RAWB` |
+| 4 to 7 | Checksum, little-endian: the 16-bit sum of bytes 8 and 9 and bytes 12 to 511 |
+| 8 | Version, 1 |
+| 9 | The count of factory-bad blocks, at most 250 |
+| 10, 11 | Reserved, `ff` |
+| 12 to 511 | 250 block numbers, 16-bit little-endian, ascending. Unused entries are 0 |
+
+Sources: [source][NANDDRV]. The page is `ff` from byte 512. A unit with no factory-bad block
+reads `01 00 00 00 01 00` from byte 4: checksum 1, version 1, count 0
+[consensus][T3039][T3514].
+
+| Bytes | `BMT` field |
+|---|---|
+| 0 to 2 | `BMT` |
+| 3 | Version, 1 |
+| 4 | A count version 1 never fills: `ff` |
+| 5 | The count of entries in use |
+| 6 | Checksum: the 8-bit sum of bytes 3 and 5 and every entry's bytes |
+| 7 to 19 | Reserved, `ff` |
+| 20 on | One 4-byte entry per pool block: the retired block, then its pool block, each a 16-bit little-endian number |
+
+Sources: [source][NANDDRV]. The table ends after one entry per pool block, and the page is
+`ff` from there. That is byte 1020 on a W25N04KV [reported][T3084], and byte 672 on the
+reference unit's W25N04LV [measured, 2026-12-04][BMTREAD]. A retired block's number is
+physical, after the `RAWB` shift [source][NANDDRV].
+
 ### The reference unit's table
 
 | Block | Offset | Contents |
 |---|---|---|
-| 1885, the pool's first | `0x1d74_0000` | `RAWB`, then `06 00 00 00`, `01 01 ff ff` and `00 04 00 00`. The rest of the page is zero |
-| 2047, the last | `0x1ffc_0000` | `BMT`, version 1, in a 20-byte header. Then 163 four-byte entries, all zero |
+| 1885, the pool's first | `0x1d74_0000` | `RAWB`, then `06 00 00 00`, `01 01 ff ff` and `00 04`. Zeros to byte 511, then `ff` |
+| 2047, the last | `0x1ffc_0000` | `BMT`, then `01 ff 00 01`, and `ff` to byte 19. Zeros to byte 671, then `ff` |
 
-Sources: [measured, 2026-12-04][BMTREAD][DUMP]. Bytes 12 to 15 of the `RAWB` table carry
-1024, little-endian: the number of the unit's one bad block. Bytes 8 and 9 both read 1, and
-one of them is the count [inferred]. The `BMT` table has one entry per pool block, and no
-entry remaps a block. Every other block in the area OpenWrt reserves was erased, apart from
-block 1784 (see below) [measured, 2026-12-04][DUMP].
+Sources: [measured, 2026-12-04][BMTREAD][DUMP]. `RAWB` counts one factory-bad block, and its
+first entry, bytes 12 and 13, names block 1024. Its checksum, 6, is the version and the count
+plus the entry's bytes `00` and `04`. `BMT` carries 163 entries, one per pool block, and none
+is in use. Every other block in the area OpenWrt reserves was erased, apart from block 1784
+(see below) [measured, 2026-12-04][DUMP].
 
 ### Skipped blocks
 
-The table code skips each block `RAWB` lists, and remaps none. Every later block moves up by
-one physical block, and the layers above see no bad block [measured, 2026-12-04][DUMP]. On
-the reference unit:
+The vendor driver skips each block `RAWB` lists, and remaps none of them. Block 0 is never
+listed. Each listed block moves every later logical block up one physical block, and the
+layers above see no bad block [source][NANDDRV], [measured, 2026-12-04][DUMP]. On the
+reference unit:
 
-- The stock kernel logs `BMT v1.bad count:0` and `total 0 mapping`. Its UBI reports
-  `bad PEBs: 0` on `system`, and `nanddump` reports no bad block in any stock partition
-  [measured, 2026-12-04, 5.4.55][STOCKLOG][DUMP].
+- The stock kernel's UBI reports `bad PEBs: 0` on `system`, and `nanddump` reports no bad
+  block in any stock partition [measured, 2026-12-04, 5.4.55][STOCKLOG][DUMP].
+- The stock kernel also logs `BMT v1.bad count:0` and `total 0 mapping`
+  [measured, 2026-12-04, 5.4.55][STOCKLOG]. Both come from `BMT`: the first is its own pool
+  count, which version 1 never fills, and the second its entries in use. Neither counts the
+  blocks `RAWB` lists [source][NANDDRV].
 - OpenWrt reads the NAND without the table. There, `ubiformat` reports eraseblock 996 of
   `ubi` bad: physical block 1024, at `0x1000_0000`, the block `RAWB` lists
   [measured, 2026-12-04, 6.18.55][INSTALLLOG].
 - OpenWrt's raw read of block 1784, `0x1be0_0000`, matches the last block of the stock
   kernel's `system` dump byte for byte [measured, 2026-12-04][DUMP]. The stock `system`
   partition thus ends one block above its nominal end. Its data from `0x1000_0000` on,
-  `0x7a0_0000` into the partition, sits one block higher than its offset [inferred].
+  `0x7a0_0000` into the partition, sits one block higher than its offset [source][NANDDRV].
+
+The bad block's position marks no boundary inside the part. The W25N04LV has one die and no
+plane address bits [source][LVDS]. Block 1024 is the first whose page address needs bit 16.
+The vendor driver and OpenWrt address past that bit alike: OpenWrt's read of block 1784
+matches the stock kernel's [measured, 2026-12-04][DUMP]. Whether the position recurs needs a
+second unit.
 
 OpenWrt's tree marks `reserved_bmt` read-only and binds no bad-block driver to the NAND
 [source][DTS][DTSI]. Linux therefore neither reads nor writes the vendor table.
+
+> [!CAUTION]
+> **Read `RAWB` before installing OpenWrt.** A factory-bad block below `0x70_0000` moves every
+> vendor offset above it up one block [source][NANDDRV]. The 1 MiB the vendor U-Boot writes
+> at `0x60_0000` then ends inside OpenWrt's `ubi`, which the installer formats [inferred].
+> The published layout assumes no such block [inferred].
+
+### The logical end
+
+The vendor's logical flash is the blocks below the pool, less one for each block `RAWB`
+lists. On the reference unit that is 1884 blocks, ending at `0x1d70_0000` [source][NANDDRV].
+An offset at or past that end skips no block, so it reaches the physical block of the same
+number [source][NANDDRV]. The reference unit's `flash read 0x1d740000` returned `RAWB` from
+physical block 1885 [measured, 2026-12-04, AXON 2.5][BMTREAD]. On a unit with a factory-bad
+block, the last logical block and the first block past the end reach the same physical block
+[source][NANDDRV].
+
+> [!CAUTION]
+> **Keep the vendor U-Boot's `flash erase` and `flash write` below the logical end.** Past it
+> they reach the pool, and with it `RAWB` and `BMT` [source][NANDDRV].
+
+### Reads that retire a block
+
+The vendor driver checks every page's ECC status as it reads. At the chip's threshold it
+prints `ECC exceeded threshold` and `read fail at page: <n>` [source][NANDDRV]. It then maps
+the block to an empty pool block, enters it in `BMT` and marks the original bad. It copies
+nothing [source][NANDDRV]. That read returns the page, and every later read of the logical
+block returns the empty pool block [source][NANDDRV]. The original block keeps its data under
+the bad mark, where a raw read reaches it [inferred].
+
+The reference unit's stock loader and kernel print `Set ECC threshold = 0x60`
+[measured, 2026-12-04][STOCKLOG]. Its stock kernel carries the driver's threshold and
+`Update BMT` messages [measured, 2026-12-04][DUMP]. Both apply the check [inferred].
+
+> [!CAUTION]
+> **Stop a stock read at the first `exceeded threshold`, `read fail at page` or `Update BMT`
+> line.** Read the block holding that page raw from Linux before anything writes the flash.
+> Its logical copy is already empty [inferred].
 
 ## Stock flash layout
 
@@ -224,8 +333,9 @@ partitions [consensus][T3332][T3334][GH10].
 
 The reference unit's stock kernel adds detail [measured, 2026-12-04, 5.4.55][STOCKLOG][DUMP]:
 
-- **Slots:** each slot starts with a 0x2100-byte vendor header, then the FIT. Both slots held
-  the same image.
+- **Slots:** each slot starts with a 0x2100-byte vendor header, then the FIT. The first value
+  of `tclinux_info`, `0x2a2_5397`, is the FIT's size, so the image spans `0x2a2_7497` bytes.
+  Both slots held the same image over that span.
 - **MTD numbers:** the kernel registers ten partitions. Besides the six above, it adds a
   `kernel` and a `rootfs` view inside each slot, sized from the `tclinux_info` list on its
   command line. The numbering runs mtd0 `bootloader`, mtd1 `uenv`, mtd2 `dsd`, mtd3 `kernel`,
@@ -243,7 +353,8 @@ The reference unit's stock kernel adds detail [measured, 2026-12-04, 5.4.55][STO
 The stock firmware offers OpenWrt's failsafe mode on the console. About 37 s into the boot it
 prints `Press the [f] key and hit [enter] to enter failsafe mode`, and `f` gives a root shell
 [measured, 2026-12-04, 5.4.55][DUMPLOG]. The shell carries `nanddump`, which reads each stock
-partition through the vendor table (see [skipped blocks](#skipped-blocks)). Two traps follow
+partition through the vendor table (see [skipped blocks](#skipped-blocks)). Each read can
+retire a block (see [reads that retire a block](#reads-that-retire-a-block)). Two traps follow
 [measured, 2026-12-04, 5.4.55][DUMPLOG]:
 
 - **Address:** failsafe puts its address on `eth0`, and a host on a 1G port gets no ARP reply.
@@ -447,7 +558,7 @@ A unit returns to stock by rewriting a vendor image from `0x60_0000` and restori
 Write a stock image back through the vendor U-Boot's `flash write`, whose offsets pass
 through the bad-block table. Written raw from Linux, a partition's data past a bad block lands
 one block below where the vendor layer reads it (see [skipped blocks](#skipped-blocks))
-[inferred].
+[source][NANDDRV].
 
 ## Sources
 
@@ -473,6 +584,12 @@ Citation keys:
 - `[SDR]`: h0m3us3r/w1700k-sdr at commit `0b0413e`, `include/hw/an7581/w1700k_board.h`. It
   documents the stock partition map compiled into the vendor U-Boot, `tcboot.bin`'s layout,
   the image checks and the NAND geometry.
+- `[NANDDRV]`: Ansuel/atf-airoha at commit `705478c3d84f`, `plat/ecnt/common/drivers/flash/`:
+  `bmt.c`, `bmt.h` and `spi_nand_flash.c`. They are EcoNet's SPI-NAND driver and bad-block
+  code, in the tree OpenWrt's `arm-trusted-firmware-airoha` package builds from.
+- `[LVDS]`: Winbond, W25N04LV datasheet, Revision A, 2026-03-24, published on winbond.com as
+  `W25N04LVxxxx_RevA_2026-03-24.pdf`: the array's organization and its parameter page.
+- `[UBOOT2014]`: U-Boot at tag `v2014.04`, `common/hash.c`: the `crc32` command's output.
 - `[TEARDOWN]`: hungvu.tech, "Quantum Fiber W1700K teardown, board view, and UART pins",
   2024-10-01. It carries the vendor U-Boot's command list and full environment. It also carries
   a stock boot log from firmware `WXK001-05.00.30.64`.

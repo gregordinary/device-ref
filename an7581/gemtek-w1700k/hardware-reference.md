@@ -501,6 +501,10 @@ two layouts' block counts differ (see
 [boot chain and flash layout](boot-and-flash.md#openwrt-flash-layout)). The
 [boot chain and flash layout](boot-and-flash.md) gives the partitions.
 
+The W25N04KV answers with device ID `0xaa 0x23` [source][SPINAND]. The W25N04LV's 2048
+blocks sit on one die with no plane address bits. Winbond guarantees its blocks 0 to 7 and
+2044 to 2047 at shipment [source][LVDS].
+
 The SoC has an eMMC controller and two xHCI controllers. The board brings out no eMMC and no
 USB port [consensus][T531][T554]. The USB1 PHY's SerDes carries the MT7996's second PCIe
 interface instead [source][DTSI].
@@ -646,6 +650,11 @@ Citation keys:
 - `[PINCTRL]`: Linux `drivers/pinctrl/airoha/pinctrl-an7581.c`, master branch read
   2026-12-04, last changed in commit `449938968136` (2026-09-01): the chip SCU's
   pin-function registers and the pin groups.
+- `[SPINAND]`: Linux `drivers/mtd/nand/spi/winbond.c`, master branch read 2026-12-04, last
+  changed in commit `01947ecc37bd` (2026-09-25): the Winbond parts' IDs and geometry.
+- `[LVDS]`: Winbond, W25N04LV datasheet, Revision A, 2026-03-24, published on winbond.com as
+  `W25N04LVxxxx_RevA_2026-03-24.pdf`: the array's organization, its parameter page and its
+  guaranteed blocks.
 - `[Z2M]`: GitHub discussion 28627 in Koenkk/zigbee2mqtt, "Quantum Fiber 360 Wi-Fi 7 Pods
   (Gemtek W1700k) - unknown protocol", 2025-09-14. It carries the EFR32's part number and its
   answer to a keypress.

@@ -72,10 +72,10 @@ U-Boot twice, after it printed `usxgmii_pcs_int en 1`. Only a power cycle recove
 The reference unit's AXON 2.5 also lists `crc32`, `cmp`, `cp`, `mm`, `nm`, `mtd`, `mtdparts`,
 `fdt`, `go`, `ping`, `source` and `loads`. It adds two vendor commands, `fip_test` and
 `sr_test`. It lists no `tftpput`, `sha1sum`, `hash` or `nand`
-[measured, 2026-12-04, AXON 2.5][STOCKLOG]. Built with SHA-256, `hash` or `sha1sum`, U-Boot
-2014.04 prints a checksum as `crc32 for <start> ... <end> ==> <crc>`. Built with none of them,
-it prints `CRC32 for` [source][UBOOT2014]. The form the vendor U-Boot prints is unrecorded, so
-a parser of its `crc32` output accepts both.
+[measured, 2026-12-04, AXON 2.5][STOCKLOG]. Built with SHA-256, `hash`, `sha1sum` or the
+`crc32 -v` check, U-Boot 2014.04 prints a checksum as `crc32 for <start> ... <end> ==> <crc>`.
+Built with none of them, it prints `CRC32 for` [source][UBOOT2014]. The form the vendor
+U-Boot prints is unrecorded, so a parser of its `crc32` output accepts both.
 
 `flash` takes `init`, `erase`, `read`, `write`, `dumpbmt` and `imgread` [reported][T98]. Its
 offsets are logical: the vendor driver passes each block through its bad-block tables, as the
@@ -277,7 +277,11 @@ OpenWrt's tree marks `reserved_bmt` read-only and binds no bad-block driver to t
 > **Read `RAWB` before installing OpenWrt.** A factory-bad block below `0x70_0000` moves every
 > vendor offset above it up one block [source][NANDDRV]. The 1 MiB the vendor U-Boot writes
 > at `0x60_0000` then ends inside OpenWrt's `ubi`, which the installer formats [inferred].
-> The published layout assumes no such block [inferred].
+> Only the write's padding moves there: the chainloader's image fills about its first 300 KiB
+> [measured, 2026-12-04][INSTALLLOG], [inferred]. The vendor U-Boot's read of the same 1 MiB
+> at every boot still reaches `ubi`'s first block (see
+> [reads that retire a block](#reads-that-retire-a-block)) [inferred]. The published layout
+> assumes no such block [inferred].
 
 ### The logical end
 
@@ -297,19 +301,34 @@ block, the last logical block and the first block past the end reach the same ph
 
 The vendor driver checks every page's ECC status as it reads. At the chip's threshold it
 prints `ECC exceeded threshold` and `read fail at page: <n>` [source][NANDDRV]. It then maps
-the block to an empty pool block, enters it in `BMT` and marks the original bad. It copies
-nothing [source][NANDDRV]. That read returns the page, and every later read of the logical
-block returns the empty pool block [source][NANDDRV]. The original block keeps its data under
-the bad mark, where a raw read reaches it [inferred].
+the block to an empty pool block and enters it in `BMT`. It erases the original block and
+writes a bad mark into its first page's spare area. It copies nothing [source][NANDDRV].
 
-The reference unit's stock loader and kernel print `Set ECC threshold = 0x60`
-[measured, 2026-12-04][STOCKLOG]. Its stock kernel carries the driver's threshold and
-`Update BMT` messages [measured, 2026-12-04][DUMP]. Both apply the check [inferred].
+The page that crossed the threshold comes back intact. The driver maps each page as it reads
+it. Every later page of that logical block then comes from the empty pool block, even within
+the same read. The block's other data is gone from the flash [source][NANDDRV].
+
+The driver sets the threshold, and prints `Set ECC threshold`, only for a part whose table
+entry turns the check on. The retire path needs the same entry and the same build
+[source][NANDDRV]. The reference unit's vendor U-Boot and stock kernel both print
+`Set ECC threshold = 0x60`, so both apply the check to its W25N04LV
+[measured, 2026-12-04][STOCKLOG], [source][NANDDRV]. The stock kernel carries the retire
+path's messages [measured, 2026-12-04][DUMP]. The driver source lists the W25N04KV and not
+the W25N04LV. Its W25N04KV entry sets the same threshold value, `0x60` [source][NANDDRV].
+
+Under OpenWrt the vendor U-Boot still reads the chainloader through this driver at every
+boot. Its boot command is `flash read 0x600000 0x100000 $loadaddr; bootm`
+[measured, 2026-12-04, AXON 2.5][INSTALLLOG]. A read at the threshold in the image's blocks
+erases one of them [source][NANDDRV]. Where the image runs past the page that crossed the
+threshold, the chainloader fails its hash check at that boot and at every later one. Recovery
+then needs the console, to rewrite the chainloader (see [recovery paths](#recovery-paths))
+[inferred].
 
 > [!CAUTION]
 > **Stop a stock read at the first `exceeded threshold`, `read fail at page` or `Update BMT`
-> line.** Read the block holding that page raw from Linux before anything writes the flash.
-> Its logical copy is already empty [inferred].
+> line.** The driver has already erased the block holding that page. The read's output keeps
+> that page and the block's pages before it, and nothing else of the block survives. Each
+> further read at the threshold erases another block [source][NANDDRV].
 
 ## Stock flash layout
 
@@ -590,6 +609,7 @@ Citation keys:
 - `[LVDS]`: Winbond, W25N04LV datasheet, Revision A, 2026-03-24, published on winbond.com as
   `W25N04LVxxxx_RevA_2026-03-24.pdf`: the array's organization and its parameter page.
 - `[UBOOT2014]`: U-Boot at tag `v2014.04`, `common/hash.c`: the `crc32` command's output.
+  The file is the same at `v2014.04-rc1`, the version the vendor U-Boot reports.
 - `[TEARDOWN]`: hungvu.tech, "Quantum Fiber W1700K teardown, board view, and UART pins",
   2024-10-01. It carries the vendor U-Boot's command list and full environment. It also carries
   a stock boot log from firmware `WXK001-05.00.30.64`.

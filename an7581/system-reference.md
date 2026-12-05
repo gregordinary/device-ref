@@ -85,10 +85,14 @@ OpenWrt's 6.18 kernels fail to register the frequency driver. They log
   0 Hz [measured, 2026-12-04, 6.18.64][PROBE].
 
 No driver in the `SNAPSHOT` build programs the CPU PLL, so the cores keep the rate the boot
-chain set [inferred]. The community power-domain driver reads that rate from the PLL as it
-probes, before it changes anything [source][PMDOMAIN]. The `ubi2` build's copy logged
-1200 MHz on the same boot chain [measured, 2026-12-04, 6.18.55][INSTALLLOG]. The `SNAPSHOT`
-build therefore runs at 1200 MHz [inferred]. These registers hold the rate [source][PMDOMAIN]:
+chain set [inferred]. The `ubi2` build's two lines come from a later revision of the
+community power-domain driver. Where BL31 does not answer its frequency call, that revision
+falls back to the PLL. As it probes, it reads the rate from the PLL and logs it, before it
+writes anything [source][PMDOMAIN618].
+
+The `ubi2` build logged 1200 MHz on the same boot chain
+[measured, 2026-12-04, 6.18.55][INSTALLLOG]. The `SNAPSHOT` build therefore runs at 1200 MHz
+[inferred]. These registers hold the rate [source][PMDOMAIN]:
 
 | Register | Bits | Meaning |
 |---|---|---|
@@ -336,7 +340,14 @@ Citation keys:
 - `[PMDOMAIN]`: commit `767a8f98942b`, "airoha: fix cpufreq and PM domain drivers for
   AN7581" (2026-02-12). It sits in a fork in the openwrt/openwrt repository network, off the
   main branch, and forum post [T1884] links it. Read: its `airoha-cpu-pmdomain` driver, with
-  the CPU PLL and clock-source registers its author took from the vendor BL31.
+  the CPU PLL and clock-source registers its author took from the vendor BL31. This revision
+  logs `CPU PLL frequency`, not the `ubi2` build's lines.
+- `[PMDOMAIN618]`: Gilly1970/Gemtek-W1700K-6.18 at commit `5e15b8a02c1c` (2026-06-03),
+  `openwrt-patches/999-02-01-pmdomain-airoha-Add-Airoha-CPU-PM-Domain-support.patch`: a later
+  revision of the driver for Linux 6.18. It falls back to the PLL registers and logs both of
+  the `ubi2` build's lines. The `ubi2` build's own copy is not pinned:
+  OpenWRT-fanboy/OpenW1700k's `ubi2` branch at `814759483bbc`, its last commit before the
+  build, does not carry these lines.
 - `[TEARDOWN]`: hungvu.tech, "Quantum Fiber W1700K teardown, board view, and UART pins",
   2024-10-01: a stock boot log.
 - `[T<n>]`: post n of the OpenWrt forum thread "Quantum Fiber W1700k support", topic 222776,

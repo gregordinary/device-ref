@@ -81,9 +81,10 @@ Failing supplies have caused dead Wi-Fi, PCIe errors and boot loops on several u
 | Data in the vendor's replacement pool is erased at the next boot | [The vendor bad-block area](boot-and-flash.md#the-vendor-bad-block-area) |
 | The stock kernel, its UBI and `nanddump` report no bad block, even where one exists | [Skipped blocks](boot-and-flash.md#skipped-blocks) |
 | A stock image written raw from Linux lands one block low past each bad block | [Recovery paths](boot-and-flash.md#recovery-paths) |
-| A stock read at the ECC threshold retires its block and leaves the logical copy empty | [Reads that retire a block](boot-and-flash.md#reads-that-retire-a-block) |
+| A stock read at the ECC threshold erases its block and remaps it to an empty one | [Reads that retire a block](boot-and-flash.md#reads-that-retire-a-block) |
+| Under OpenWrt, the vendor U-Boot's read of the chainloader at each boot can erase one of its blocks | [Reads that retire a block](boot-and-flash.md#reads-that-retire-a-block) |
 | The vendor U-Boot's `flash` writes past the logical end reach `RAWB` and `BMT` | [The logical end](boot-and-flash.md#the-logical-end) |
-| A factory-bad block below `0x70_0000` moves the vendor's chainloader into OpenWrt's `ubi` | [Skipped blocks](boot-and-flash.md#skipped-blocks) |
+| A factory-bad block below `0x70_0000` moves the end of the vendor's 1 MiB chainloader write into OpenWrt's `ubi` | [Skipped blocks](boot-and-flash.md#skipped-blocks) |
 | The stock kernel has ten MTD partitions: `tclinux` is mtd5 and `tclinux_slave` mtd8, not mtd3 and mtd4 | [Stock flash layout](boot-and-flash.md#stock-flash-layout) |
 | A key pressed before the vendor U-Boot's countdown can hang it until a power cycle | [Console and commands](boot-and-flash.md#console-and-commands) |
 | The stock failsafe shell answers on `eth0.1`, not on `eth0` | [Reading the stock flash](boot-and-flash.md#reading-the-stock-flash) |

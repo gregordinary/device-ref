@@ -6,9 +6,10 @@ and Lumen W1700K. It states the board's parts, ports, wiring, addresses and limi
 compiled from OpenWrt's device tree, the community installer, a teardown and the community's
 posted logs. It is not a manufacturer publication.
 
-No reference unit has been probed yet. The one `[measured]` claim is a reading of the
-reference units' labels, and every other claim is `[source]`, `[consensus]` or `[reported]`.
-Related documents:
+One of the three reference units was measured on 2026-12-04: a HW2.1 unit with a W25N04LV
+NAND, under its stock firmware and two community builds. "The reference unit" below means
+that unit. Its results, and a reading of all three units' labels, are `[measured]`. Every
+other claim is `[source]`, `[consensus]` or `[reported]`. Related documents:
 
 - [Boot chain and flash layout](boot-and-flash.md): the stock bootloader, the stock and
   OpenWrt flash layouts, the bad-block area, the chainloader and the installer
@@ -78,16 +79,21 @@ Three hardware revisions are on the market [consensus][T3417][T3649]:
   FCC ID and HW version fields identify the revision. The HW2.1 label carries Lumen's name
   [reported][T3277].
 - **SoC product ID:** the register at `0x1fb0_005c` reads 1 on three HW1.0 units and 2 on
-  HW1.1 and HW2.1 units [reported][T3247][T3331]. The
+  HW1.1 and HW2.1 units [reported][T3247][T3331]. It reads 2 on the reference unit
+  [measured, 2026-12-04][STOCKLOG]. The
   [system reference](../system-reference.md#silicon-revisions) describes the register.
 - **PHYs:** the RTL8261N reads PHY ID `0x001c_caf3`, the RTL8261CE `0x001c_c899`
   [consensus][T3453][T3495][T3683]. The two need different drivers and firmware (see
   [Ethernet](#ethernet)).
 - **Flash:** units of every revision carry a Winbond W25N04KV. Some later units carry a
-  W25N04LV [reported][T3990][B505]. The stock bootloader AXON 2.5 recognizes the W25N04L
-  part [reported][T3273].
+  W25N04LV [reported][T3990][B505]. The reference unit, a HW2.1 shipped with AXON 2.5,
+  carries a W25N04LV [measured, 2026-12-04][STOCKLOG]. The stock bootloader AXON 2.5
+  recognizes the W25N04L part [reported][T3273]. OpenWrt main supports only the W25N04KV
+  (see [OpenWrt status](openwrt-status.md#builds)). Check the part before choosing a build
+  (see [memory and storage](#memory-and-storage)).
 - **Board straps:** the stock firmware reads the revision from GPIOs. The major number is
-  2 x GPIO30 + GPIO18, and the minor number 2 x GPIO45 + GPIO44 [source][SDR].
+  2 x GPIO30 + GPIO18, and the minor number 2 x GPIO45 + GPIO44 [source][SDR]. On the
+  reference unit it prints `Unit is W1700K HW v2` [measured, 2026-12-04, 5.4.55][STOCKLOG].
 
 The HW2.1 board's vendor flash partitioning and stock tree match the W1700K's [reported][T3334].
 Its 6 GHz power tables differ [reported][T3286]. Its heatsink has lower fins, and it has no
@@ -100,8 +106,9 @@ Two related Gemtek boards share the platform:
 | W1701K, the access-point sibling | MXF-W1701K | Firmware named `W1K001`/`W1K002` [reported][T3285]. Its grants list Bluetooth LE and 802.15.4 at 0.01 W [source][FCCAPI] |
 | Brightspeed XR1710G | MXF-XR1710G | RTL8261BE 10G PHYs [reported][SKY]. No GNSS receiver or EFR32 [reported][T1974], and its grants list no Bluetooth LE or 802.15.4 band [source][FCCAPI]. Its `lan3` and `lan4` LEDs hang off the switch PHYs. OpenWrt main supports it as `gemtek_xr1710g-ubi` from 2026-11-24 [source][XRDTS] |
 
-The community installer accepts serial numbers that start with `W1700K`, `W1701K` or
-`XR1710G` [source][INSTALLER].
+hurrian's installer accepts serial numbers that start with `W1700K`, `W1701K` or `XR1710G`
+[source][INSTALLER]. `ubi2-installer-beta` checks no prefix (see
+[the installer](boot-and-flash.md#the-installer)).
 
 The XR1710G carries a W25N04KV and the stock bootloader AXON 1.6, and OpenWrt installs on it
 through the same chainloader route [reported][XRCOMMIT]. Its sysupgrade builds the `factory`
@@ -171,7 +178,12 @@ asserted and 200 ms after release [source][DTS]. The two parts differ in their n
   sits behind a vendor register window that the RTL8261N's method does not reach. Without
   that setting, `wan` links at 10G and receives no frames [reported][GH10]. The W1700K2 FCC
   sample's two PHYs are marked `RTL8261CE`, each beside its own 50 MHz crystal
-  [source][FCC2].
+  [source][FCC2]. The stock kernel logs `ae_wan got rtl8261ce. SWAP serdes P/N from AN7581
+  side.`, and the same for `hsgmii_lan` [measured, 2026-12-04, 5.4.55][STOCKLOG].
+
+On the reference unit, Linux 6.18.64 logs `RTL8261C detected (sub_id 0x00)` for the PHYs at
+MDIO addresses 5 and 8. `lan2` and `wan` each linked at 1G full duplex and passed traffic
+[measured, 2026-12-04, 6.18.64][INSTALLLOG][PROBE]. No 10G link partner was tried.
 
 The PCS's receive calibration also decides whether a 10G link comes up. OpenWrt runs it by
 hand only on silicon before E2 (see [PCS and SerDes](../network-reference.md#pcs-and-serdes)).
@@ -202,6 +214,10 @@ The MT7996 attaches through two PCIe interfaces [consensus][T50][T275][SDR]:
 | Primary | `14c3:7990` | pcie0 at `0x1fc0_0000`, with pcie1's MAC as its second lane | x2 | Every band |
 | Second | `14c3:7991` | pcie2 at `0x1fc4_0000`, over the USB1 PHY's SerDes | x1 | A second DMA path to the same chip |
 
+On the reference unit the primary link trains at 8.0 GT/s x2. The second trains at
+5.0 GT/s x1, the root port's maximum, against the endpoint's 8.0 GT/s x2
+[measured, 2026-12-04, 6.18.64][PROBE].
+
 The chip's reset line reaches no SoC GPIO: a sweep of every GPIO found none
 [reported][T1172][T1201]. The [MT7996 reference](../../mt7996/wifi-reference.md) describes
 the chip, its bands and its firmware.
@@ -209,7 +225,9 @@ the chip, its bands and its firmware.
 OpenWrt describes one MT7996 node with three bands, band 0 (2.4 GHz), band 1 (5 GHz) and
 band 2 (6 GHz) [source][DTS]. It reads the chip's calibration EEPROM, 0x1e00 bytes, from the
 `factory` UBI volume [source][DTS]. Wi-Fi offload runs through the SoC's NPU, which the tree
-links to the MT7996 node [source][DTS].
+links to the MT7996 node [source][DTS]. OpenWrt's default configuration names the bands
+`radio0` (2.4 GHz), `radio1` (5 GHz) and `radio2` (6 GHz), all on the primary interface's
+device path [measured, 2026-12-04, 6.18.64][PROBE].
 
 The antennas are internal, on U.FL connectors. The W1700K2's antenna report lists them, all
 PIFAs [source][FCC2]:
@@ -374,6 +392,14 @@ An Airoha AG3352Q GNSS receiver sits under its own shield on the heatsink side
 - **Headers:** unpopulated 4-pin headers J24 and J25 sit by the yellow ports. J24 is GND, RX,
   TX, 3.3 V [reported][T3978].
 
+The stock firmware drives the receiver with `anld`, Airoha's navigation daemon, package
+version `20230504-1`. Its configuration opens the HSUART, `ttyS30` in the stock kernel's
+numbering, at 921600 baud without flow control. The package ships a download agent,
+`ag3352_da.bin`, and a complete receiver image: bootloader, partition table and
+`gnss_demo.bin`, which carries `AG3352Q_V2.6.0.AG3352_20221230`
+[measured, 2026-12-04][DUMP]. That image can restore a receiver erased in download mode
+[inferred].
+
 > [!CAUTION]
 > **Leave the empty footprint beside TP153 open.** It is a 3.3 V pull-up strap on the
 > receiver's GPIO10. Pulled high at power-on, the receiver starts in its SPI download mode
@@ -421,13 +447,19 @@ The tree's `serial0` alias is `uart1`, and its `stdout-path` is `serial0:115200n
 ## Memory and storage
 
 The DRAM is 2 GiB of DDR4 at 2666 MT/s, from `0x8000_0000` [consensus][T153][T2743][TEARDOWN].
+On the reference unit BL2 prints `dram_type = PCDDR4, data_rate = 2666`, and the vendor
+U-Boot `DRAM:  2 GiB` [measured, 2026-12-04][STOCKLOG].
 The SoC's firmware and offload engines keep 170 MiB of it (see the
 [system reference](../system-reference.md#memory)). Linux reports
 `Memory: 1863940K/2097148K available` on an OpenWrt 6.12 build [reported][T3453].
 
 The NAND is 512 MiB of SLC SPI NAND with 128 KiB erase blocks, 2048-byte pages and 128 bytes of
 spare area per page [consensus][T50][T3453][B115]. The W25N04KV corrects errors on the die,
-8 bits per 512-byte step [reported][T3696][SDR]. The
+8 bits per 512-byte step [reported][T3696][SDR]. The W25N04LV has the same capacity with
+256 KiB erase blocks, 4096-byte pages and 256 bytes of spare area per page. It answers with
+manufacturer `0xef` and device ID `0x8b 0x23` [measured, 2026-12-04, 5.4.55][STOCKLOG]. The
+two layouts' block counts differ (see
+[boot chain and flash layout](boot-and-flash.md#openwrt-flash-layout)). The
 [boot chain and flash layout](boot-and-flash.md) gives the partitions.
 
 The SoC has an eMMC controller and two xHCI controllers. The board brings out no eMMC and no
@@ -445,10 +477,13 @@ OpenWrt's boot script sets the vendor curve on `pwm1` [source][BASEFILES]:
 
 On a Sunon fan those values give about 770, 1000, 1400 and 2700 rpm [reported][T544]. The
 factory data names the fan model in `fan_id`, for example `sunon_w1700k`
-[reported][T2573][T527].
+[reported][T2573][T527]. The reference unit's reads `asink_w1700k_v2`, and its fan turned at
+939 rpm at PWM 54 [measured, 2026-12-04, 6.18.64][DUMP][PROBE].
 
 The NCT7802 reports `in0` (the 3.3 V rail), `fan1`, a thermal diode on `temp1` and `temp4`.
-Its `temp2` reads `FAULT` [consensus][T546][T3340]. The SoC's own sensors and trip points are
+Its `temp2` reads `FAULT` [consensus][T546][T3340]. On the reference unit, at idle, `in0`
+read 3.312 V, `temp1` 25.1 °C and `temp4` 27.0 °C. Its `temp2` read 127.9 °C
+[measured, 2026-12-04, 6.18.64][PROBE], an open input's reading [inferred]. The SoC's own sensors and trip points are
 in the [system reference](../system-reference.md#thermal). The MT7996 reports a temperature
 per band [reported][T546].
 
@@ -572,3 +607,15 @@ Citation keys:
   logs, command output and FCC-document readings from posters' own units.
 - `[B<n>]`: post n of the OpenWrt forum thread "Gemtek W1700K Community Builds", topic 249319,
   read 2026-11-07 through post 530 and 2026-11-25 through post 531.
+
+Captures from the reference unit, a HW2.1 unit with a W25N04LV, kept with its evidence
+outside this repository. All were taken on 2026-12-04:
+
+- `[STOCKLOG]`: the console from power-on through the stock firmware's boot. At the vendor
+  U-Boot's prompt it includes `printenv` and `md.l 0x1fb0005c 1`.
+- `[DUMP]`: `nanddump` images of the stock partitions, read in the stock firmware's failsafe
+  shell. The stock root filesystem and the `dsd` strings were read from them.
+- `[INSTALLLOG]`: the console of the community installer's run, and the first boots of the
+  community `ubi2` and `SNAPSHOT` builds.
+- `[PROBE]`: sysfs, `/proc`, `uci` and `ethtool` output from the running community
+  `SNAPSHOT` build, Linux 6.18.64.

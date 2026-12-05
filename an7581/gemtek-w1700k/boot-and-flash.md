@@ -6,7 +6,10 @@ The reader is porting a bootloader or an operating system to the board, or recov
 [hardware reference](hardware-reference.md) states the board's parts. The
 [AN7581 system reference](../system-reference.md#boot-security) states the SoC's boot ROM.
 
-No reference unit has been probed yet. Every claim here is `[source]`, `[consensus]` or
+One of the three reference units was measured on 2026-12-04: a HW2.1 unit with a W25N04LV
+NAND. It ran its stock firmware, then the community installer and two community builds (see
+[community builds](openwrt-status.md#community-builds)). "The reference unit" below means that
+unit, and its results are `[measured]`. Every other claim is `[source]`, `[consensus]` or
 `[reported]`.
 
 ## The boot chain
@@ -26,8 +29,9 @@ No reference unit has been probed yet. Every claim here is `[source]`, `[consens
 [source][SDR]. The vendor U-Boot runs from `0x81e0_0000` [source][SDR].
 
 BL2 prints `Secure key exist`, then trains the DRAM. It prints `AN7581DRAMC V0.7` under AXON
-1.6 and `V0.8` under AXON 2.0 [consensus][T153][T323][T3498]. The secure-boot key is fused,
-so the boot ROM runs only a BL2 signed with it [reported][T472][T565].
+1.6 and `V0.8` under AXON 2.0 [consensus][T153][T323][T3498]. The reference unit's AXON 2.5
+prints `V0.8` [measured, 2026-12-04][STOCKLOG]. The secure-boot key is fused, so the boot ROM
+runs only a BL2 signed with it [reported][T472][T565].
 
 Under OpenWrt the vendor U-Boot still runs first. Its boot command reads the chainloader and
 boots it, and the chainloader boots OpenWrt from UBI [source][CHAINLOADER].
@@ -44,9 +48,14 @@ boots it, and the chainloader boots OpenWrt from UBI [source][CHAINLOADER].
 | `(Jun 26 2024 - 16:03:23) AXON 2.0`, `(Nov 26 2024 - 11:47:20) AXON 2.0` | Factory flash only |
 | `(Dec 03 2025) AXON 2.3` | `WXK002-05.03.41.02`, HW2.1 |
 | `(Apr 21 2026 - 07:22:08) AXON 2.5` | `WXK001-05.00.31.10` |
+| `(May 07 2026 - 04:11:46) AXON 2.5` | `WXK001-05.00.31.18`, HW2.1 |
 
-Sources: [consensus][T143][T156][T3244][T3274][T3450]. The firmware images update the
-bootloader along with the system [reported][T3274].
+Sources: [consensus][T143][T156][T3244][T3274][T3450], and [measured, 2026-12-04][STOCKLOG]
+for the last row. The firmware images update the bootloader along with the system
+[reported][T3274]. A HW2.1 unit therefore ships with `WXK001` firmware as well as `WXK002`.
+
+The vendor U-Boot names the SoC part after its DRAM line: `AN7581GT` on the reference unit
+[measured, 2026-12-04][INSTALLLOG].
 
 ### Console and commands
 
@@ -56,9 +65,13 @@ gives the prompt `ECNT>` [consensus][T143][TEARDOWN]. Its commands include `flas
 `imginfo`, `iminfo`, `loadb`, `loadx`, `loady` and `reset` [consensus][TEARDOWN][T98]. It has
 no `reboot` command [reported][T2298].
 
+A key pressed before the `Hit any key to stop autoboot` line hung the reference unit's vendor
+U-Boot twice, after it printed `usxgmii_pcs_int en 1`. Only a power cycle recovered it
+[measured, 2026-12-04, AXON 2.5][STOCKLOG]. Wait for the countdown before pressing a key.
+
 `flash` takes `init`, `erase`, `read`, `write`, `dumpbmt` and `imgread` [reported][T98]. Its
-offsets are logical: the vendor U-Boot remaps each through its bad-block table (see
-[the vendor bad-block area](#the-vendor-bad-block-area)) [inferred].
+offsets are logical: the vendor U-Boot passes each through its bad-block table, as the stock
+kernel does (see [skipped blocks](#skipped-blocks)) [inferred].
 
 ### Image verification
 
@@ -79,7 +92,10 @@ hashes only [source][SDR]. It prints `Unexpected image` and `Verify image!!!` ov
 which are harmless [reported][T3621].
 
 AXON 1.6 passes its environment to the kernel as boot arguments, including
-`root=/dev/mtdblock4`. AXON 2.0 passes none [consensus][T189][T201].
+`root=/dev/mtdblock4`. AXON 2.0 passes none [consensus][T189][T201]. The reference unit's
+AXON 2.5 passes them again. Its kernel command line carries the environment's
+`root=/dev/mtdblock4 ro` and SerDes variables, and a `tclinux_info` list that the
+environment lacks [measured, 2026-12-04, AXON 2.5][STOCKLOG].
 
 ### Environment
 
@@ -126,23 +142,62 @@ limit from the switch [reported][SDR].
 ## The vendor bad-block area
 
 The vendor U-Boot keeps a bad-block table and a pool of replacement blocks at the end of the
-flash, unknown to Linux [source][CHAINLOADER], [reported][T3039]. The area has three parts:
+flash. OpenWrt's Linux knows nothing of either [source][CHAINLOADER], [reported][T3039]. The
+stock kernel runs the same table code, and prints the same pool size
+[measured, 2026-12-04, 5.4.55][STOCKLOG]. The area has three parts:
 
-- **Pool:** 250 erase blocks, `0x1e0c_0000` to the end of flash. The vendor U-Boot prints
-  `bmt pool size: 250` and `BMT & BBT Init Success` [consensus][T143][T2743][SDR].
+- **Pool:** 250 erase blocks of 128 KiB on the W25N04KV, `0x1e0c_0000` to the end of flash.
+  The vendor U-Boot prints `bmt pool size: 250` and `BMT & BBT Init Success`
+  [consensus][T143][T2743][SDR]. On the reference unit's W25N04LV it prints
+  `bmt pool size: 163`: 163 blocks of 256 KiB, `0x1d74_0000` to the end
+  [measured, 2026-12-04, AXON 2.5][STOCKLOG][BMTREAD].
 - **Table:** a block that starts `RAWB` with a checksum holds the bad-block table. The
   last block holds the `BMT` header [reported][T3039][T3514].
 - **Rewrite:** if the vendor U-Boot finds no valid `RAWB` table in the pool at boot, it
   erases the pool and writes a new table [reported][T3039][T3086].
 
-The stock partitions end at `0x1be0_0000`, and nothing stock stores lies in the 66 MiB above it
-[consensus][T573][T3332][SDR]. The table's code in an Airoha vendor kernel caps the pool at
-250 blocks, `MAX_BMT_SIZE` [reported][T3086].
+On a unit with no bad block, the stock partitions end at `0x1be0_0000`, and nothing stock
+stores lies in the 66 MiB above it [consensus][T573][T3332][SDR]. Each bad block below that
+point moves the end up one block (see [skipped blocks](#skipped-blocks)). The table's code in
+an Airoha vendor kernel caps the pool at 250 blocks, `MAX_BMT_SIZE` [reported][T3086]. Both
+pool sizes fit a pool of 8% of the flash's blocks, held to that cap [inferred]. That rule
+gives 163 of 2048 blocks, and 250 in place of 327 of 4096.
 
 > [!CAUTION]
-> **Keep every partition the vendor U-Boot does not own below `0x1be0_0000`.** Data in the last
-> 250 blocks is erased by the next boot that finds no valid table there [reported][T3039].
-> OpenWrt reserves all 66 MiB from `0x1be0_0000`, 528 blocks [source][DTS].
+> **Keep every partition the vendor U-Boot does not own below `0x1be0_0000`.** Data in the
+> pool is erased by the next boot that finds no valid table there [reported][T3039]. OpenWrt
+> reserves all 66 MiB from `0x1be0_0000`: 528 blocks of 128 KiB, or 264 of 256 KiB
+> [source][DTS].
+
+### The reference unit's table
+
+| Block | Offset | Contents |
+|---|---|---|
+| 1885, the pool's first | `0x1d74_0000` | `RAWB`, then `06 00 00 00`, `01 01 ff ff` and `00 04 00 00`. The rest of the page is zero |
+| 2047, the last | `0x1ffc_0000` | `BMT`, version 1, in a 20-byte header. Then 163 four-byte entries, all zero |
+
+Sources: [measured, 2026-12-04][BMTREAD][DUMP]. Bytes 12 to 15 of the `RAWB` table carry
+1024, little-endian: the number of the unit's one bad block. Bytes 8 and 9 both read 1, and
+one of them is the count [inferred]. The `BMT` table has one entry per pool block, and no
+entry remaps a block. Every other block in the area OpenWrt reserves was erased, apart from
+block 1784 (see below) [measured, 2026-12-04][DUMP].
+
+### Skipped blocks
+
+The table code skips each block `RAWB` lists, and remaps none. Every later block moves up by
+one physical block, and the layers above see no bad block [measured, 2026-12-04][DUMP]. On
+the reference unit:
+
+- The stock kernel logs `BMT v1.bad count:0` and `total 0 mapping`. Its UBI reports
+  `bad PEBs: 0` on `system`, and `nanddump` reports no bad block in any stock partition
+  [measured, 2026-12-04, 5.4.55][STOCKLOG][DUMP].
+- OpenWrt reads the NAND without the table. There, `ubiformat` reports eraseblock 996 of
+  `ubi` bad: physical block 1024, at `0x1000_0000`, the block `RAWB` lists
+  [measured, 2026-12-04, 6.18.55][INSTALLLOG].
+- OpenWrt's raw read of block 1784, `0x1be0_0000`, matches the last block of the stock
+  kernel's `system` dump byte for byte [measured, 2026-12-04][DUMP]. The stock `system`
+  partition thus ends one block above its nominal end. Its data from `0x1000_0000` on,
+  `0x7a0_0000` into the partition, sits one block higher than its offset [inferred].
 
 OpenWrt's tree marks `reserved_bmt` read-only and binds no bad-block driver to the NAND
 [source][DTS][DTSI]. Linux therefore neither reads nor writes the vendor table.
@@ -167,6 +222,36 @@ Each firmware slot holds a FIT of an LZMA kernel loaded at `0x8008_8000`, its tr
 rootfs, each hashed with SHA-1 [consensus][TEARDOWN][T159]. The HW2.1 board uses the same
 partitions [consensus][T3332][T3334][GH10].
 
+The reference unit's stock kernel adds detail [measured, 2026-12-04, 5.4.55][STOCKLOG][DUMP]:
+
+- **Slots:** each slot starts with a 0x2100-byte vendor header, then the FIT. Both slots held
+  the same image.
+- **MTD numbers:** the kernel registers ten partitions. Besides the six above, it adds a
+  `kernel` and a `rootfs` view inside each slot, sized from the `tclinux_info` list on its
+  command line. The numbering runs mtd0 `bootloader`, mtd1 `uenv`, mtd2 `dsd`, mtd3 `kernel`,
+  mtd4 `rootfs`, mtd5 `tclinux`, mtd6 `kernel_slave`, mtd7 `rootfs_slave`, mtd8
+  `tclinux_slave` and mtd9 `system`. The views are read-only, because their bounds miss the
+  erase blocks.
+- **Slot 1's views:** they spanned 0x2100 and 0x1_0000 bytes, though slot 1 held a whole
+  image.
+- **Bad blocks:** each partition's offsets are logical. On a unit with a bad block, a
+  partition's data past that block sits one block higher (see
+  [skipped blocks](#skipped-blocks)).
+
+### Reading the stock flash
+
+The stock firmware offers OpenWrt's failsafe mode on the console. About 37 s into the boot it
+prints `Press the [f] key and hit [enter] to enter failsafe mode`, and `f` gives a root shell
+[measured, 2026-12-04, 5.4.55][DUMPLOG]. The shell carries `nanddump`, which reads each stock
+partition through the vendor table (see [skipped blocks](#skipped-blocks)). Two traps follow
+[measured, 2026-12-04, 5.4.55][DUMPLOG]:
+
+- **Address:** failsafe puts its address on `eth0`, and a host on a 1G port gets no ARP reply.
+  Moved to `eth0.1`, the address answers.
+- **TFTP:** BusyBox v1.33.1's `tftp` takes no `-b` option, so it sends 512-byte blocks.
+  Without block-number rollover, 512-byte blocks carry at most 32 MiB [inferred]. Split a
+  larger dump before sending it.
+
 ### Factory data
 
 `dsd` holds the unit's identity and calibration [source][INSTALLER][SDR]:
@@ -178,12 +263,15 @@ partitions [consensus][T3332][T3334][GH10].
 | `0x40_5000` | `0x1e00` | The MT7996 calibration EEPROM. It starts with the chip ID, `90 79` |
 
 The installer searches for the EEPROM one erase block at a time, up to four blocks from
-`0x40_5000`, by its first two bytes [source][INSTALLER].
+`0x40_5000`, by its first two bytes [source][INSTALLER][INSTALLER2]. On the reference unit it
+found the EEPROM at `0x40_5000` [measured, 2026-12-04][INSTALLLOG].
 
 > [!CAUTION]
 > **Keep a copy of the first 6 MiB of every unit.** `dsd` is unique to the unit: its MACs,
 > serial and Wi-Fi calibration exist nowhere else. OpenWrt maps it read-only as `vendor`,
-> so a dump from OpenWrt is a complete copy [source][DTS].
+> so a dump from OpenWrt is a complete copy [source][DTS]. On the reference unit, OpenWrt's
+> read of `vendor` matched the stock kernel's dumps of `bootloader` and `dsd` byte for byte
+> [measured, 2026-12-04][DUMP].
 
 ## OpenWrt flash layout
 
@@ -194,11 +282,13 @@ own in one UBI device [source][DTS]:
 |---|---|---|---|---|
 | `vendor` | `0x0` | `0x60_0000` | 6 MiB | Read-only |
 | `chainloader` | `0x60_0000` | `0x70_0000` | 1 MiB | Read-only |
-| `ubi` | `0x70_0000` | `0x1be0_0000` | 439 MiB, 3512 erase blocks | UBI |
-| `reserved_bmt` | `0x1be0_0000` | `0x2000_0000` | 66 MiB, 528 erase blocks | Read-only |
+| `ubi` | `0x70_0000` | `0x1be0_0000` | 439 MiB: 3512 blocks of 128 KiB, or 1756 of 256 KiB | UBI |
+| `reserved_bmt` | `0x1be0_0000` | `0x2000_0000` | 66 MiB: 528 blocks of 128 KiB, or 264 of 256 KiB | Read-only |
 
 The chainloader overwrites the first 1 MiB of stock slot 0. UBI covers the rest of both stock
-slots and the stock `system` partition.
+slots and the stock `system` partition. OpenWrt's offsets are physical, so UBI meets each bad
+block itself. On the reference unit it reports 1755 good blocks, 1 bad, and 39 held back for
+bad-block handling [measured, 2026-12-04, 6.18.64][INSTALLLOG].
 
 The installer creates these UBI volumes [source][INSTALLER], [consensus][T4037][T3311]:
 
@@ -210,6 +300,12 @@ The installer creates these UBI volumes [source][INSTALLER], [consensus][T4037][
 | 3 | `recovery` | An OpenWrt initramfs FIT |
 | 4 | `fit` | The OpenWrt FIT: kernel, tree and squashfs |
 | 5 | `rootfs_data` | The overlay, created on first boot: about 380 MiB |
+
+Sysupgrade adds one volume. OpenWrt main's `sysupgrade` creates `provisioning` by default, and
+gives it the highest volume ID so the kernel and root volumes keep theirs. `-P` asks for it,
+and `--no-provisioning` skips it [source][SYSUPGRADE]. On the reference unit, the first
+sysupgrade created `provisioning` as volume 127, one LEB. `rootfs_data` then spanned
+1604 LEBs, 388.4 MiB [measured, 2026-12-04, 6.18.55][INSTALLLOG][PROBE].
 
 The `factory` volume's layout [source][INSTALLER][DTS]:
 
@@ -257,11 +353,15 @@ bootcmd=flash read 0x600000 0x100000 $loadaddr; bootm
 ```
 
 The vendor U-Boot prints `read: src=0x600000, len=0x100000, dst=0x81800000` and boots the
-FIT [consensus][T3498][T2743].
+FIT [consensus][T3498][T2743]. Earlier in every boot, just after its bad-block table loads,
+it prints `FDT_MAGIC or IH_MAGIC check fail.` and `Parse main image fail.`, and the boot goes
+on [measured, 2026-12-04, AXON 2.5][INSTALLLOG]. The vendor U-Boot parses slot 0 at start-up
+whatever `bootcmd` says, and slot 0 now starts with the chainloader instead of a vendor
+header [inferred].
 
 | Property | Value |
 |---|---|
-| Versions seen | 2026.01-OpenWrt (r33314 to r34770), 2026.07-OpenWrt (r35591) |
+| Versions seen | 2026.01-OpenWrt (r33314 to r34770), 2026.07-OpenWrt (r35591, r37392) |
 | Environment | Redundant, in UBI volumes `ubootenv` and `ubootenv2` |
 | Network | GDM1 only: the switch ports `lan3` and `lan4`, with a random MAC |
 | Load addresses | `loadaddr=0x8180_0000`, `initaddr=0x8900_0000` |
@@ -278,17 +378,29 @@ installer has created the environment volumes [reported][T3515].
 
 Its tree declares 8 GiB of memory with a usable range of 2 GiB from `0x8020_0000`, and keeps
 `0x8000_0000` to `0x8020_0000` for BL31 [source][CHAINLOADER]. It prints `DRAM: 8 GiB (total
-2 GiB)` [reported][T3498].
+2 GiB)` [reported][T3498], [measured, 2026-12-04, u-boot 2026.07][INSTALLLOG].
+
+A chainloader has to know the NAND part. OpenWrt main's chainloader knows only the
+W25N04KV (see [OpenWrt status](openwrt-status.md#builds)). The `ubi2-installer-beta`
+release's chainloader, `2026.07-OpenWrt-r37392`, reads the reference unit's W25N04LV. It
+prints `Winbond SPI NAND was found.` and
+`512 MiB, block size: 256 KiB, page size: 4096, OOB size: 256`
+[measured, 2026-12-04, u-boot 2026.07][INSTALLLOG].
 
 ## The installer
 
 The community installer is an OpenWrt initramfs that builds the OpenWrt layout from a stock or
 OpenWrt unit [source][INSTALLER]. The chainloader's menu boots it over TFTP. It runs:
 
-1. Reads the EEPROM and the `dsd` strings from raw flash, and identifies the model by the
-   serial number's prefix.
+1. Reads the EEPROM and the `dsd` strings from raw flash. It checks them before it formats
+   anything. hurrian's releases identify the model by the serial number's prefix
+   [source][INSTALLER]. `ubi2-installer-beta` checks only that the EEPROM starts `90 79`,
+   that `wan_mac`, `lan_mac`, `fan_id` and `serial_number` exist, and that both MACs parse
+   [source][INSTALLER2].
 2. If a UBI device already attaches, asks `Existing UBI layout detected. Proceed and
-   overwrite? (yes/no)`. Only `yes` proceeds.
+   overwrite? (yes/no)`. Only `yes` proceeds. It asked on the reference unit, fresh from
+   stock [measured, 2026-12-04][INSTALLLOG]. The stock `system` UBI lies inside OpenWrt's
+   `ubi` partition [inferred].
 3. Builds the 64 KiB `factory` blob.
 4. Runs `ubiformat` on the `ubi` partition, and creates the volumes in the table above.
 5. Writes its bundled recovery image to `recovery`, and its bundled sysupgrade image to `fit`
@@ -300,7 +412,9 @@ OpenWrt unit [source][INSTALLER]. The chainloader's menu boots it over TFTP. It 
 | hurrian/w1700k-ubi-installer `2026.04.25` | W25N04KV | 2.0 |
 | w1700k/ubi2-installer `ubi2-installer-beta` (2026-10-18) | W25N04KV, W25N04LV | 2.0 |
 
-Sources: [consensus][T3153][T3305][B512].
+Sources: [consensus][T3153][T3305][B512]. `ubi2-installer-beta` bundles a `ubi2` build of
+2026-10-17 [source][INSTALLER2]. On the reference unit's W25N04LV, its chainloader, installer
+and bundled build all ran, on Linux 6.18.55 [measured, 2026-12-04][INSTALLLOG].
 
 The installer fails intermittently with `ubidetach: error!: cannot detach "/dev/mtd2" error 16`
 or `Volume fit not found!`. A second run passes [consensus][T2447][T2451][T2399].
@@ -330,6 +444,11 @@ A unit returns to stock by rewriting a vendor image from `0x60_0000` and restori
 `tftpboot` loads at most about 10 MiB in one transfer, so the image goes over in 10 MiB parts
 [reported][T163][T596].
 
+Write a stock image back through the vendor U-Boot's `flash write`, whose offsets pass
+through the bad-block table. Written raw from Linux, a partition's data past a bad block lands
+one block below where the vendor layer reads it (see [skipped blocks](#skipped-blocks))
+[inferred].
+
 ## Sources
 
 Citation keys:
@@ -345,6 +464,12 @@ Citation keys:
   message, and `package/boot/uboot-airoha/Makefile`.
 - `[INSTALLER]`: hurrian/w1700k-ubi-installer at commit `46df1f5`,
   `files/installer/install.sh`.
+- `[INSTALLER2]`: w1700k/ubi2-installer at commit `39519d8` (2026-10-18),
+  `files/installer/install.sh`, and commit `f704165`, which adds the bundled `ubi2` build of
+  2026-10-17.
+- `[SYSUPGRADE]`: OpenWrt main's `package/base-files/files/sbin/sysupgrade` and
+  `lib/upgrade/nand.sh`, read 2026-12-04, with commit `3f26ab3d4d97`, "base-files: keep
+  kernel and rootfs UBI volume IDs with provisioning" (2026-10-01).
 - `[SDR]`: h0m3us3r/w1700k-sdr at commit `0b0413e`, `include/hw/an7581/w1700k_board.h`. It
   documents the stock partition map compiled into the vendor U-Boot, `tcboot.bin`'s layout,
   the image checks and the NAND geometry.
@@ -357,3 +482,20 @@ Citation keys:
   read 2026-11-07 through post 4049 and 2026-11-25 through post 4084.
 - `[B<n>]`: post n of the OpenWrt forum thread "Gemtek W1700K Community Builds", topic 249319,
   read 2026-11-07 through post 530 and 2026-11-25 through post 531.
+
+Captures from the reference unit, a HW2.1 unit with a W25N04LV, kept with its evidence
+outside this repository. All were taken on 2026-12-04:
+
+- `[STOCKLOG]`: the console from power-on through the stock firmware's boot, four times. At
+  the vendor U-Boot's prompt it includes `version`, `printenv`, `help` and `md.l 0x1fb0005c 1`.
+- `[DUMPLOG]`: the console of the stock firmware's failsafe shell, with `nanddump` of the
+  stock partitions and their SHA-256 sums.
+- `[BMTREAD]`: `flash read` and `md.b` of the pool's first block and the flash's last block,
+  at the vendor U-Boot's prompt.
+- `[DUMP]`: the images those reads produced. Also OpenWrt's raw reads of `vendor` and
+  `reserved_bmt`, compared with them byte by byte.
+- `[INSTALLLOG]`: the console from the chainloader's write through the installer's run and
+  the bundled `ubi2` build's first boot. It goes on through a sysupgrade to the community
+  `SNAPSHOT` build of 2026-11-25, and that build's first boot.
+- `[PROBE]`: sysfs, `/proc`, `ubinfo`, `uci` and `ethtool` output from the running
+  `SNAPSHOT` build, Linux 6.18.64.

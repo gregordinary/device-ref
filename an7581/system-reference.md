@@ -6,8 +6,9 @@ bootloader port or a driver for an AN7581 board. The [network reference](network
 covers the packet path: the GDMs, QDMA, the switch, the PCS blocks, the PPE and the NPU.
 
 Conditions: the facts rest on one board, the Gemtek W1700K, and on OpenWrt's `an7581.dtsi`.
-No reference unit has been probed yet. Every claim is `[source]`, `[consensus]` or
-`[reported]`.
+One W1700K reference unit, a HW2.1 unit, was measured on 2026-12-04 (see the
+[W1700K boot chain](gemtek-w1700k/boot-and-flash.md)). Its results are `[measured]`, and
+every other claim is `[source]`, `[consensus]` or `[reported]`.
 
 ## Overview
 
@@ -37,12 +38,15 @@ vendor's own tree uses `econet,en7581` [reported][T30]. EcoNet's EN7529CT datash
 | 2 | E2 | W1700K HW1.1 and HW2.1 |
 
 The product ID is at `0x1fb0_005c`. Linux reads it with `devmem 0x1fb0005c`, and the vendor
-U-Boot with `md.l 0x1fb0005c 1` [reported][T3235][T3247][T3331]. E2 is a fixed base silicon
+U-Boot with `md.l 0x1fb0005c 1` [reported][T3235][T3247][T3331]. It reads 2 on the
+reference unit [measured, 2026-12-04][STOCKLOG]. E2 is a fixed base silicon
 [reported][T3816]. The receive calibration a 10G PCS needs depends on the revision (see the
 [network reference](network-reference.md#pcs-and-serdes)).
 
 The suffix grades the CPU clock: an AN7581GT is rated 1.3 GHz and an AN7581PT 1.2 GHz
-[reported][T3816]. BL2 prints `pkg_type is BGA1` [consensus][T153][T2743].
+[reported][T3816]. BL2 prints `pkg_type is BGA1` [consensus][T153][T2743]. The vendor U-Boot
+prints the part name after its DRAM line: `AN7581GT` on the reference unit
+[measured, 2026-12-04][STOCKLOG].
 
 ## CPU
 
@@ -70,7 +74,14 @@ in its own table [reported][YMXS]. The power-domain driver computes the frequenc
 OpenWrt's 6.18 kernels fail to register the frequency driver. They log
 `ATF SMC not available, using direct PLL programming` and then `CPU frequency: 1200 MHz`
 [consensus][T2979][T3311][B166]. The cores therefore run at 1200 MHz, with no scaling, as of
-2026-11 [consensus][T4046].
+2026-11 [consensus][T4046]. The reference unit's two community builds differ:
+
+- **`ubi2`, Linux 6.18.55:** it logs both lines
+  [measured, 2026-12-04, 6.18.55][INSTALLLOG].
+- **`SNAPSHOT`, Linux 6.18.64:** it logs neither. It logs
+  `cpufreq: cpufreq_policy_online: ->get() failed` once per core, then
+  `cpufreq-dt cpufreq-dt: failed register driver: -19`
+  [measured, 2026-12-04, 6.18.64][INSTALLLOG]. Its CPU clock was not measured.
 
 CoreMark scores 4074 at 1200 MHz, 3395 per GHz [reported][B487].
 
@@ -87,6 +98,10 @@ The boot ROM loads BL2 from the start of flash. BL2 prints `Secure key exist` on
 secure-boot key is fused, and the boot ROM then runs a BL2 signed with that key only
 [consensus][T143][T472][T565]. BL31 verifies the vendor's firmware images against a SHA-512
 digest of the root key, held in eFuse [source][SDR].
+
+BL31 implements SMCCC v1.2 and PSCI 1.1, without SMCCC's `ARCH_SOC_ID`. Linux 6.18.64 logs
+`SMCCC: SOC_ID: ARCH_SOC_ID not implemented` on the reference unit
+[measured, 2026-12-04, 6.18.64][INSTALLLOG].
 
 OpenWrt's 6.18 kernels read eFuse words through a BL31 service, SMC function ID
 `0x8200_0005`, with the `airoha,an7581-efuses` driver. Before 2026-11-11 the driver called
@@ -290,3 +305,11 @@ Citation keys:
   read 2026-11-07 through post 4049 and 2026-11-25 through post 4084.
 - `[B<n>]`: post n of the OpenWrt forum thread "Gemtek W1700K Community Builds", topic 249319,
   read 2026-11-07 through post 530 and 2026-11-25 through post 531.
+
+Captures from the W1700K reference unit, a HW2.1 unit, kept with its evidence outside this
+repository. Both were taken on 2026-12-04:
+
+- `[STOCKLOG]`: the console from power-on through the stock firmware's boot. At the vendor
+  U-Boot's prompt it includes `md.l 0x1fb0005c 1`.
+- `[INSTALLLOG]`: the console of the first boots of the community `ubi2` and `SNAPSHOT`
+  builds.

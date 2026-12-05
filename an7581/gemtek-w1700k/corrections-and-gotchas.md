@@ -2,8 +2,9 @@
 
 This document collects claims about the W1700K that published sources state wrongly, and the
 board's traps. Each entry states the fact, the evidence and the rule that follows. Traps that
-another document owns are listed with a link to their owner. No reference unit has been
-probed yet.
+another document owns are listed with a link to their owner. One reference unit, a HW2.1
+unit with a W25N04LV, was measured on 2026-12-04 (see the
+[boot chain](boot-and-flash.md)).
 
 ## Corrected claims
 
@@ -20,6 +21,8 @@ probed yet.
 | The EFR32 is an old Series 1 radio | [T967][T3224] | It is an EFR32xG21, the first Series 2 family: a Cortex-M33 behind a Secure Engine | [source][RM] |
 | universal-silabs-flasher can flash the EFR32 as shipped | [T536] | The flasher speaks only XMODEM, and the factory bootloader only BGAPI UART DFU. The first flash needs a BGAPI DFU tool | [source][USF], [consensus][GTX][DOER] |
 | GPIOs 24 and 25 cannot put the EFR32 into its bootloader | [T3608] | GPIO25 held low across a GPIO24 reset pulse enters the factory bootloader | [consensus][GTX][DOER] |
+| The vendor's replacement pool is the last 250 blocks of flash | [T3039] | That holds for the W25N04KV. On the W25N04LV the pool is 163 blocks of 256 KiB, from `0x1d74_0000` | [measured, 2026-12-04][STOCKLOG][BMTREAD] |
+| Nothing the stock firmware stores lies above `0x1be0_0000` | [T573][T3332] | Each bad block moves the stock `system` partition up one block. On the reference unit, with one bad block, its last block sits at `0x1be0_0000` | [measured, 2026-12-04][DUMP] |
 
 ### PHY IDs do not tell the RTL8261N from the RTL8261BE
 
@@ -73,7 +76,13 @@ Failing supplies have caused dead Wi-Fi, PCIe errors and boot loops on several u
 
 | Trap | Owner |
 |---|---|
-| Data in the last 250 blocks of flash is erased at the next boot | [The vendor bad-block area](boot-and-flash.md#the-vendor-bad-block-area) |
+| Data in the vendor's replacement pool is erased at the next boot | [The vendor bad-block area](boot-and-flash.md#the-vendor-bad-block-area) |
+| The stock kernel, its UBI and `nanddump` report no bad block, even where one exists | [Skipped blocks](boot-and-flash.md#skipped-blocks) |
+| A stock image written raw from Linux lands one block low past each bad block | [Recovery paths](boot-and-flash.md#recovery-paths) |
+| The stock kernel has ten MTD partitions: `tclinux` is mtd5 and `tclinux_slave` mtd8, not mtd3 and mtd4 | [Stock flash layout](boot-and-flash.md#stock-flash-layout) |
+| A key pressed before the vendor U-Boot's countdown can hang it until a power cycle | [Console and commands](boot-and-flash.md#console-and-commands) |
+| The stock failsafe shell answers on `eth0.1`, not on `eth0` | [Reading the stock flash](boot-and-flash.md#reading-the-stock-flash) |
+| Official images do not support the W25N04LV | [OpenWrt status](openwrt-status.md#builds) |
 | A `tftpboot` started late stalls | [The vendor U-Boot's networking](boot-and-flash.md#networking) |
 | `dsd` is unique per unit | [Factory data](boot-and-flash.md#factory-data) |
 | Sysupgrade refuses a different layout version | [Layout versions](boot-and-flash.md#layout-versions) |
@@ -118,3 +127,12 @@ Citation keys:
   read 2026-11-07 through post 4049 and 2026-11-25 through post 4084.
 - `[B<n>]`: post n of the OpenWrt forum thread "Gemtek W1700K Community Builds", topic 249319,
   read 2026-11-07 through post 530 and 2026-11-25 through post 531.
+
+Captures from the reference unit, a HW2.1 unit with a W25N04LV, kept with its evidence
+outside this repository. All were taken on 2026-12-04:
+
+- `[STOCKLOG]`: the console from power-on through the stock firmware's boot.
+- `[BMTREAD]`: `flash read` and `md.b` of the vendor pool's first block and the flash's last
+  block, at the vendor U-Boot's prompt.
+- `[DUMP]`: `nanddump` images of the stock partitions, compared with OpenWrt's raw read of
+  `reserved_bmt`.

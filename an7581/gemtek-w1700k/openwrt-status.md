@@ -12,6 +12,12 @@ OpenWrt supports the board in its main branch, as `gemtek_w1700k-ubi`, from 2026
 [source][HISTORY]. The 25.12 release branch carries no W1700K device tree [source][TREE].
 Snapshot images are therefore the only official builds.
 
+OpenWrt main supports only the W25N04KV NAND. As of 2026-12-04, a pull request that adds the
+W25N04LV to OpenWrt's U-Boot and Linux was open [source][LVPR]. The official chainloader and
+kernel therefore do not read a W25N04LV unit's flash [inferred]. Such a unit runs a
+community build (see [community builds](#community-builds) and
+[the reference unit](#the-reference-unit)).
+
 | Property | Value |
 |---|---|
 | Kernel | Linux 6.18 since 2026-06-04. The snapshot of 2026-11-24 runs 6.18.64 |
@@ -27,15 +33,17 @@ official snapshot, and the reverse. A row below states which a result holds for.
 ## Evidence grades
 
 `[consensus]` means more than one poster in the forum threads under [Sources](#sources)
-reports the result, and `[reported]` means one does. No result here is measured on a
-reference unit. A row's date is the date of the newest post or commit it rests on.
+reports the result, and `[reported]` means one does. A row's date is the date of the newest
+post or commit it rests on. Results from the reference unit are `[measured]`. They come from
+community builds, not the official snapshot, so they sit in their own section,
+[the reference unit](#the-reference-unit).
 
 ## Subsystem status
 
 | Subsystem | Status on the official snapshot | Evidence | Reference |
 |---|---|---|---|
 | Boot, console, sysupgrade | Works | [consensus][T4046][T4037], 2026-11 | [Boot chain](boot-and-flash.md) |
-| NAND and UBI | Works. Linux leaves the vendor bad-block area alone | [source][DTS] | [Bad-block area](boot-and-flash.md#the-vendor-bad-block-area) |
+| NAND and UBI | Works on the W25N04KV. The W25N04LV is not supported (see [builds](#builds)). Linux leaves the vendor bad-block area alone | [source][DTS][LVPR] | [Bad-block area](boot-and-flash.md#the-vendor-bad-block-area) |
 | `wan`, 10G, HW1.x | Works | [consensus][T3453][T4046], 2026-11 | [Ethernet](hardware-reference.md#ethernet) |
 | `lan2`, 10G, HW1.x | Fails to link at some boots on some units | [reported][T3879][T3883], 2026-08 | [PLL band search](../network-reference.md#erratum-1-the-10g-link-does-not-come-up) |
 | `wan` and `lan2`, 10G, HW2.1 | Works from about 2026-09-24. One unit linked on neither port, at any speed, and linked on both under a community build | [consensus][T3961][B477], 2026-09. [reported][T4055][T4063], 2026-11 | [The 10G PHYs](hardware-reference.md#the-10g-phys), [PCS](../network-reference.md#pcs-and-serdes) |
@@ -101,6 +109,26 @@ settings in the community builds' LuCI do not survive a reboot [reported][T4063]
 The AN7581's [operating points](../system-reference.md#operating-points) give the panics an
 `-oc` table causes on some units.
 
+## The reference unit
+
+The reference unit is a HW2.1 unit with a W25N04LV NAND and the stock bootloader AXON 2.5.
+It ran two community builds. The first was the `ubi2` build that `ubi2-installer-beta`
+bundles, on Linux 6.18.55. The second was the `SNAPSHOT` build of 2026-11-25, on Linux
+6.18.64. Sources: [measured, 2026-12-04][INSTALLLOG][PROBE].
+
+| Subsystem | `SNAPSHOT`, 6.18.64 | `ubi2`, 6.18.55 |
+|---|---|---|
+| Chainloader, installer, sysupgrade | Works. Sysupgrade added a `provisioning` volume (see [the OpenWrt flash layout](boot-and-flash.md#openwrt-flash-layout)) | Works |
+| NAND and UBI | Works. UBI marks the unit's one bad block (see [skipped blocks](boot-and-flash.md#skipped-blocks)) | Works |
+| `wan` and `lan2`, 1G | Link at 1G full duplex, and traffic | Not tried |
+| `wan` and `lan2`, 10G | Not tried: no 10G link partner | Not tried |
+| `lan3`, 1G | Link and traffic | Link and traffic |
+| `lan4` | Not tried | Not tried |
+| Wi-Fi | The three bands register as `radio0` to `radio2`. No client tried | The firmware loads |
+| NPU | Firmware 0.1111 loads | Firmware 0.1111 loads |
+| CPU frequency | No frequency driver: `cpufreq-dt` fails with `-19` (see [CPU](../system-reference.md#operating-points)) | No frequency driver. The CPU runs at 1200 MHz |
+| Fan and hardware monitor | Works, on the vendor fan curve | Not tried |
+
 ## Sources
 
 Citation keys:
@@ -123,7 +151,19 @@ Citation keys:
 - `[FANBOY]`: OpenWRT-fanboy/OpenW1700k, branch `snapshot` at commit `a224501855`
   "Reliability and compatibility patches" (2026-11-25), its patches `745` and `746`. The
   `ubi2` branch carries the same two patches, read 2026-11-25.
+- `[LVPR]`: OpenWrt pull request 25532, "airoha: add W25N04LV support", open as of
+  2026-12-04. It carries a U-Boot patch and a Linux patch, each adding the part's ID and
+  geometry.
 - `[T<n>]`: post n of the OpenWrt forum thread "Quantum Fiber W1700k support", topic 222776,
   read 2026-11-07 through post 4049 and 2026-11-25 through post 4084.
 - `[B<n>]`: post n of the OpenWrt forum thread "Gemtek W1700K Community Builds", topic 249319,
   read 2026-11-07 through post 530 and 2026-11-25 through post 531.
+
+Captures from the reference unit, a HW2.1 unit with a W25N04LV, kept with its evidence
+outside this repository. Both were taken on 2026-12-04:
+
+- `[INSTALLLOG]`: the console of the community installer's run and the bundled `ubi2`
+  build's first boot. It goes on through a sysupgrade to the community `SNAPSHOT` build, and
+  that build's first boot.
+- `[PROBE]`: sysfs, `/proc`, `ubinfo`, `uci` and `ethtool` output from the running
+  `SNAPSHOT` build, Linux 6.18.64.

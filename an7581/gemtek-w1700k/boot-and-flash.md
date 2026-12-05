@@ -99,17 +99,19 @@ same range [source][NANDDRV]. When a page fails to program, the driver prints
 
 ### Image verification
 
-Two load paths exist, and only one verifies a signature [source][SDR]:
+The vendor U-Boot offers two load paths, and only the first verifies a signature. The vendor
+U-Boot carries no certificate or RSA code of its own. It reaches BL31 for that path through a
+single secure-monitor call, so the check runs in BL31, not in U-Boot [source][SDR],
+[measured, 2026-12-05][DUMP2].
 
-| Command | Check |
-|---|---|
-| `flash imgread 2048; bootm` | BL31 verifies the image against a SHA-512 root-key digest in eFuse |
-| `flash read <offset> <length> $loadaddr; bootm` | `bootm` checks the FIT's own hashes only |
+| Path | Verified by | On failure |
+|---|---|---|
+| `flash imgread 2048; bootm` | BL31, against a SHA-512 root-key digest in eFuse | `verify kernel:... error`, `Verify image fail`, or `BL31: Failed to verify image id 5` |
+| `flash read <off> <len> $loadaddr; bootm` | `bootm`, from the FIT's own SHA-1 hashes | `Bad hash in FIT image!` |
 
-The stock `bootcmd` is `flash imgread 2048;bootm` [reported][TEARDOWN]. A failed check prints
-`verify kernel:0x600000 error` and `Verify image fail`, or
-`ERROR: BL31: Failed to verify image id 5 (-80)` [consensus][T100][T153][T3886]. The
-chainloader boots by the second path [source][CHAINLOADER].
+The stock `bootcmd` is `flash imgread 2048;bootm`, so a stock boot takes the first path
+[reported][TEARDOWN]. The forum reports those failure messages [consensus][T100][T153][T3886].
+The chainloader boots by the second path [source][CHAINLOADER].
 
 The vendor U-Boot rejects a FIT hash algorithm it does not know, so a FIT for it carries SHA-1
 hashes only [source][SDR]. It prints `Unexpected image` and `Verify image!!!` over a TFTP load,
@@ -120,6 +122,56 @@ AXON 1.6 passes its environment to the kernel as boot arguments, including
 AXON 2.5 passes them again. Its kernel command line carries the environment's
 `root=/dev/mtdblock4 ro` and SerDes variables, and a `tclinux_info` list that the
 environment lacks [measured, 2026-12-04, AXON 2.5][STOCKLOG].
+
+### The firmware image container
+
+The `tclinux.bin` image is a Firmware Image Package, the same container the bootloader uses. Its
+table of contents opens with the name `0xAA64_0001`, and lists three X.509 certificates and one
+firmware entry [measured, 2026-12-05][DUMP2]. The firmware entry holds a 256-byte header, then
+the kernel-and-rootfs FIT [measured, 2026-12-05][DUMP][DUMP2].
+
+```
+tclinux.bin (FIP)
+  ToC header             name 0xAA640001
+  3 X.509 certificates   the upgrade handler ignores these
+  firmware entry
+    HDR2 header          256 bytes
+    FIT                  kernel and rootfs
+```
+
+The 256-byte header begins with `HDR2`. Both reference units carry the same fields
+[measured, 2026-12-05][DUMP][DUMP2]:
+
+| Bytes | `HDR2` field |
+|---|---|
+| 0 to 3 | `HDR2` |
+| 4 to 7 | Header length, `0x100`, little-endian |
+| 8 to 11 | Payload length, little-endian: `0x100` plus the FIT size |
+| 12 to 15 | FIT checksum, little-endian |
+| 16 on | Firmware version, a NUL-terminated string |
+
+The checksum is a standard CRC-32 of the FIT, the bytes after the header, with the algorithm's
+final inversion left off:
+
+```
+checksum = crc32(fit) ^ 0xffffffff        # crc32: the standard reflected CRC-32
+```
+
+The vendor U-Boot's upgrade handler finds the firmware entry by its table-of-contents
+identifier. It checks the `HDR2` magic, then the checksum. It never reads the certificate
+entries, and the vendor U-Boot has no code to parse them [measured, 2026-12-05][DUMP2]. A wrong
+magic prints `read trx magic error`. A wrong checksum prints `crc check error`. A pass prints
+`CRC check success, start imageUpgrade` [measured, 2026-12-05][DUMP2].
+
+The handler writes the image once the checksum passes, and runs no signature check of its own.
+It erases and writes the slot through no secure-monitor call [measured, 2026-12-05][DUMP2]. The
+signature check in [image verification](#image-verification) is enforced only at boot, when
+`bootcmd` runs `flash imgread`. An image the handler accepts still meets BL31 there.
+
+> [!CAUTION]
+> The same handler has a one-time eFuse key-programming path, reached by an upload named
+> `ecntefuse_4096_sha512_aes256.bin`. It drives BL31 through the secure-monitor call and burns
+> fuses, which cannot be undone [measured, 2026-12-05][DUMP2]. Do not send a file by that name.
 
 ### Environment
 
@@ -153,7 +205,9 @@ It offers two TFTP modes:
 - **Client:** `tftpboot <address> <file>` fetches from the host the environment's `serverip`
   names.
 - **Server:** with no file named, it listens for a client to send `tclinux.bin` to the
-  environment's `ipaddr` [consensus][T98][T174].
+  environment's `ipaddr` [consensus][T98][T174]. On the second unit it answered and
+  acknowledged a `tclinux.bin` write-request within the autoboot window at power-on, with no
+  console action [measured, 2026-12-05][STOCKLOG2].
 
 The client gives up after ten timeouts, and its CPU port inherits a 5 Mb/s egress rate
 limit from the switch [reported][SDR].
@@ -696,9 +750,16 @@ outside this repository. All were taken on 2026-12-04:
 - `[STOCKCFG]`: the stock firmware's `/etc/config/network` and preinit scripts, read from
   the reference unit's `tclinux` (mtd5) squashfs.
 
-A capture from a second HW2.1 unit, still on its stock firmware, kept with its evidence
-outside this repository:
+Captures from a second HW2.1 unit, a W25N04KV unit on AXON 2.3, still on its stock firmware,
+kept with its evidence outside this repository:
 
+- `[STOCKLOG2]`: the second unit's console from power-on through the stock firmware's boot, with
+  `version`, `printenv` and `help` at the vendor U-Boot's prompt. It also holds a `tclinux.bin`
+  upload driven into the vendor U-Boot's TFTP server, and the server answering at power-on.
+  2026-12-05, Linux 5.4.55.
+- `[DUMP2]`: the second unit's stock partition images (`bootloader`, `uenv`, `dsd`, and both
+  firmware slots), SHA-256 verified. The vendor U-Boot was extracted from its `bootloader`
+  Firmware Image Package and disassembled. 2026-12-05.
 - `[NETSCAN]`: an active network scan of the stock firmware on 2026-12-05. It holds the DHCP
   and PPPoE discovery the unit sends, and the services it exposes once a host leases it an
   address. It also holds its TLS certificate, its UPnP device description, and the names it

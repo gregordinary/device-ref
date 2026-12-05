@@ -23,6 +23,8 @@ unit with a W25N04LV, was measured on 2026-12-04 (see the
 | GPIOs 24 and 25 cannot put the EFR32 into its bootloader | [T3608] | GPIO25 held low across a GPIO24 reset pulse enters the factory bootloader | [consensus][GTX][DOER] |
 | The vendor's replacement pool is the last 250 blocks of flash | [T3039] | That holds for the W25N04KV. On the W25N04LV the pool is 163 blocks of 256 KiB, from `0x1d74_0000` | [measured, 2026-12-04][STOCKLOG][BMTREAD] |
 | Nothing the stock firmware stores lies above `0x1be0_0000` | [T573][T3332] | Each bad block moves the stock `system` partition up one block. On the reference unit, with one bad block, its last block sits at `0x1be0_0000` | [measured, 2026-12-04][DUMP] |
+| SoC GPIOs 13 and 14 are the GNSS receiver's power and notify lines | [T3982] | GPIO13 and GPIO14 are the HSUART's CTS and RTS pins. The stock configuration points at GPIO43 for power and GPIO14 for notify | [source][PINCTRL], [reported][T0X0], [measured, 2026-12-04][DUMP] |
+| The stock GNSS daemon's port `ttyS30` does not exist | [T0X0] | The stock kernel registers `ttyS30` on the HSUART. The daemon's missing port is its debug port, `ttyS2` (see [UARTs](hardware-reference.md#uarts)) | [measured, 2026-12-04, 5.4.55][STOCKLOG][DUMP] |
 
 ### PHY IDs do not tell the RTL8261N from the RTL8261BE
 
@@ -118,6 +120,10 @@ Citation keys:
   FCCID.io (fccid.io), marked complete.
 - `[FANBOY]`: OpenWRT-fanboy/OpenW1700k, branch `snapshot` at commit `a224501855`
   (2026-11-25): its change to the NAND node's `spi-max-frequency`.
+- `[T0X0]`: t0x0/w1700k at commit `c98f97fa926d` (2026-11-30), `docs/ag3352.md`: its
+  account of the stock `anld` daemon and its GNSS pin and GPIO readings.
+- `[PINCTRL]`: Linux `drivers/pinctrl/airoha/pinctrl-an7581.c`, master branch read
+  2026-12-04, last changed in commit `449938968136` (2026-09-01).
 - `[RM]`: Silicon Labs, *EFR32xG21 Wireless Gecko Reference Manual*, Rev. 1.0, 2024-01.
 - `[USF]`: NabuCasa/universal-silabs-flasher v1.3.0 (`aa6a133`).
 - `[GTX]`: gtxaspec/w1700k-efr32 at `3b9a61b`, `README.md`: measured on HW2.1.
@@ -135,4 +141,4 @@ outside this repository. All were taken on 2026-12-04:
 - `[BMTREAD]`: `flash read` and `md.b` of the vendor pool's first block and the flash's last
   block, at the vendor U-Boot's prompt.
 - `[DUMP]`: `nanddump` images of the stock partitions, compared with OpenWrt's raw read of
-  `reserved_bmt`.
+  `reserved_bmt`. The stock root filesystem and device tree were read from them.

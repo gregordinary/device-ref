@@ -197,11 +197,26 @@ The GPIO controller and the PWM share the block at `0x1fbf_0200`. Inputs read at
 `0x1fbf_0204` for GPIO0-31 and `0x1fbf_0270` for GPIO32-63 [reported][T3983]. A fix for
 edge-triggered GPIO interrupts entered Linux 6.18.52 [reported][T3983].
 
-The chip SCU's register at `0x1fa2_0214` selects pin functions. A value of `0x0000_4028` sets
-three bits, 3, 5 and 14: the MDIO master, and the LED0 function of two switch ports. Those
-LED functions take pins that the UARTs also use [reported][T3737]. Writing `0x4020` with
-`devmem` clears bit 3 and brings up a GNSS receiver on the HSUART. Writing `0x4000` clears
-bits 3 and 5, with the same result [reported][T3731][T3740].
+The chip SCU's registers from `0x1fa2_0214` select pin functions [source][PINCTRL]:
+
+| Register | Bits | Function |
+|---|---|---|
+| `0x1fa2_0214` | 14 | MDIO master |
+| `0x1fa2_0214` | 3 to 10 | The two LED functions of each of switch ports 0 to 3 |
+| `0x1fa2_021c` | 3, 4 | uart2, and its CTS and RTS |
+| `0x1fa2_021c` | 5, 6 | hsuart, and its CTS and RTS |
+
+`0x1fa2_0214` resets to `0x0000_4028`, which enables the MDIO master and the LED functions of
+two switch ports [reported][T3737]. Those are its bits 14, 5 and 3. Bits 3 and 5 give GPIO33
+and GPIO34, uart2's CTS and RTS pins, to the LEDs [source][PINCTRL]. The hsuart takes GPIO15
+and GPIO16 for TX and RX, and GPIO13 and GPIO14 for CTS and RTS [source][PINCTRL]. The
+W1700K's stock firmware writes `0x29` to `0x1fa2_021c` before it starts its GNSS daemon: the
+PON, uart2 and hsuart functions [measured, 2026-12-04][DUMP].
+
+Posters brought up a GNSS receiver on the HSUART by writing `0x4020` or `0x4000` to
+`0x1fa2_0214` with `devmem` [reported][T3731][T3740]. The first clears bit 3, and the second
+bits 3 and 5. Neither value touches the hsuart's pins or its bit in `0x1fa2_021c`
+[source][PINCTRL]. How the write brings the receiver up is not established.
 
 Bit 3 of the register at `0x1fb0_009c` routes the USB2
 SerDes. It must be 0 for pcie2 to use that SerDes [reported][T276][T280].
@@ -292,6 +307,9 @@ Citation keys:
 - `[UART8250]`: Linux commit `92a8133c44de`, "serial: 8250: Add Airoha SoC UART and HSUART
   support" (2026-09-23), first in v7.4-rc1. Read: `drivers/tty/serial/8250/8250_airoha.c`,
   and the port types the commit adds to `8250_port.c`.
+- `[PINCTRL]`: Linux `drivers/pinctrl/airoha/pinctrl-an7581.c`, master branch read
+  2026-12-04, last changed in commit `449938968136` (2026-09-01): the chip SCU's
+  pin-function registers and the pin groups.
 - `[SDR]`: h0m3us3r/w1700k-sdr at commit `0b0413e`: `include/hw/an7581/pcie.h`, `memmap.h`
   and `w1700k_board.h`. Its measurements were taken on the project's own W1700K units, so
   they are graded `[reported]` here.
@@ -313,3 +331,5 @@ repository. Both were taken on 2026-12-04:
   U-Boot's prompt it includes `md.l 0x1fb0005c 1`.
 - `[INSTALLLOG]`: the console of the first boots of the community `ubi2` and `SNAPSHOT`
   builds.
+- `[DUMP]`: `nanddump` images of the stock partitions, read in the stock firmware's failsafe
+  shell. The stock root filesystem's `/etc/init.d/anld` was read from them.

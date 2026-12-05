@@ -380,21 +380,52 @@ An Airoha AG3352Q GNSS receiver sits under its own shield on the heatsink side
 6 GHz band [reported][T431][T2596]. Its firmware reports
 `Project Version: AG3352Q_V2.6.0.AG3352_20221230` [reported][T3788]. Its connections:
 
-- **UART:** it sits on ttyS2, the SoC's HSUART. Its line runs at 921600 baud, which a
-  setting of 460800 gives on OpenWrt's 6.18 kernels (see [UARTs](#uarts))
-  [reported][T3788][T3804].
-- **Control:** SoC GPIOs 13 and 14 reach the receiver. The stock firmware names them power
-  control and notify [reported][T3982].
-- **PPS:** its PPS output, pin 18, reaches test point TP153 and no SoC pin [reported][T4000].
+- **UART:** the receiver's UART0, pins 9 and 10, runs two-wire to the SoC's HSUART, ttyS2
+  under OpenWrt [reported][T0X0]. Its line runs at 921600 baud, which a setting of 460800
+  gives on OpenWrt's 6.18 kernels (see [UARTs](#uarts)) [reported][T3788][T3804]. The
+  receiver's UART1, pins 4 and 5, carries its AT command interface and reaches no SoC pin
+  [reported][T0X0].
+- **Power and notify:** SoC GPIO43 switches the receiver's 1.8 V and 3.3 V supplies
+  [reported][T0X0]. The stock daemon's configuration names GPIO 459 for power and 494 for
+  notify [measured, 2026-12-04][DUMP]. Under Linux 5.4's allocator, the stock tree's two GPIO
+  banks take bases 480 and 448. Those numbers are then GPIO43 and GPIO14 [inferred].
+- **PPS:** its PPS output, pin 18 (its GPIO10), reaches no SoC pin [reported][T4000][T0X0].
+  The firmware muxes PPS onto that pin at boot [reported][T0X0]. One poster traced the pin to
+  test point TP153 [reported][T4000]. Another traced it to an empty 0402 footprint pair,
+  GR651 and GR660, under the front shield [reported][T0X0].
+- **Clock:** a 26 MHz TCXO. The 32.768 kHz crystal position, GY3, is empty [reported][T0X0].
 - **Antenna:** a ceramic patch of about 25 mm on a U.FL lead, fixed at the center of the
   unit's underside [source][FCC]. The W1700K2's antenna report gives it as a GPS L1 patch,
   1575.42 MHz, and its photographs show the receiver marked `AG3352Q` [source][FCC2].
 - **Headers:** unpopulated 4-pin headers J24 and J25 sit by the yellow ports. J24 is GND, RX,
   TX, 3.3 V [reported][T3978].
 
+One poster named GPIOs 13 and 14 as the power and notify lines [reported][T3982]. Those are
+the HSUART's CTS and RTS pins [source][PINCTRL], and the stock configuration points at
+GPIO43 for power. These back-side pads reach the receiver without lifting the shield
+[reported][T0X0]:
+
+| Pad | Signal |
+|---|---|
+| TP61 | The 1.8 V supply, about 1.77 V |
+| TP157 | The 3.3 V supply |
+| TP161 | The receiver's UART0 TX |
+| TP162 | The receiver's UART0 RX |
+| TP163 | GND |
+
+The same poster found the receiver's SPI slave pins on pads TP149 to TP155, under the front
+shield. No SoC pin reaches them [reported][T0X0].
+
+The firmware is a single-band L1 build. It tracks GPS, GLONASS, Galileo, BeiDou and QZSS
+[reported][T0X0]. As shipped it sends NMEA 4.11 at 1 Hz, with SBAS and RTCM3 output off.
+Airoha's `$PAIR` commands, framed as NMEA sentences, change its settings in RAM, and
+`$PAIR513` saves them to its flash [reported][T0X0]. RTCM3 frames reach the UART only once
+bit 4 of the UART's protocol mask is set, with `$PAIR862,0,0,1151` [reported][T0X0].
+
 The stock firmware drives the receiver with `anld`, Airoha's navigation daemon, package
 version `20230504-1`. Its configuration opens the HSUART, `ttyS30` in the stock kernel's
-numbering, at 921600 baud without flow control. The package ships a download agent,
+numbering, at 921600 baud without flow control (see [UARTs](#uarts)). It also names a debug
+port, `ttyS2`, which the stock kernel does not register. The package ships a download agent,
 `ag3352_da.bin`, and a complete receiver image: bootloader, partition table and
 `gnss_demo.bin`, which carries `AG3352Q_V2.6.0.AG3352_20221230`
 [measured, 2026-12-04][DUMP]. That image can restore a receiver erased in download mode
@@ -403,7 +434,9 @@ numbering, at 921600 baud without flow control. The package ships a download age
 > [!CAUTION]
 > **Leave the empty footprint beside TP153 open.** It is a 3.3 V pull-up strap on the
 > receiver's GPIO10. Pulled high at power-on, the receiver starts in its SPI download mode
-> [reported][T4000].
+> [reported][T4000][T0X0]. Two more of its pins are straps. GPIO0 held high at power-on
+> enters a test mode that does not boot. GPIO14 held high selects a 48 MHz clock in place of
+> the 26 MHz one [reported][T0X0].
 
 ## Console and UARTs
 
@@ -436,6 +469,12 @@ Linux registers three UARTs [consensus][T551][T2701][B166]:
 
 The tree's `serial0` alias is `uart1`, and its `stdout-path` is `serial0:115200n8`
 [source][DTS].
+
+The stock kernel names the same ports differently. It registers the console as ttyS0, then
+ttyS20, ttyS30, ttyS40 and ttyS50 [measured, 2026-12-04, 5.4.55][STOCKLOG]. Its tree gives
+one node four regions, in the order uart2, hsuart3, `0x1fbf_0600` and `0x1fbf_0700`
+[measured, 2026-12-04][DUMP]. Each port's address shares its low bits with one region, so
+ttyS30 is hsuart3 [inferred].
 
 > [!CAUTION]
 > **The Airoha UARTs run at the wrong baud for some settings on OpenWrt's 6.18 kernels.**
@@ -520,7 +559,9 @@ All of OpenWrt's LEDs and the button are active low [source][DTS]:
 | Reset button (`KEY_RESTART`), and the boot ROM's recovery trigger | 0 | [source][DTS], [reported][T511] |
 | MDIO pin mux, driven high | 2 | [source][DTS] |
 | `lan3` LEDs, green and yellow | 9, 10 | [source][DTS] |
-| GNSS control and notify | 13, 14 | [reported][T3982] |
+| HSUART CTS and RTS pins | 13, 14 | [source][PINCTRL] |
+| GNSS notify | 14 | [measured][DUMP], [inferred] |
+| HSUART TX and RX, to the GNSS receiver | 15, 16 | [source][PINCTRL] |
 | Status LED, green | 17 | [source][DTS] |
 | Revision strap, major bit 0 | 18 | [source][SDR] |
 | Status LED, blue | 19 | [source][DTS] |
@@ -532,6 +573,7 @@ All of OpenWrt's LEDs and the button are active low [source][DTS]:
 | Status LED, red | 29 | [source][DTS] |
 | Revision strap, major bit 1 | 30 | [source][SDR] |
 | `wan` PHY reset | 31 | [source][DTS] |
+| GNSS power | 43 | [reported][T0X0], [measured][DUMP] |
 | Revision strap, minor bits 0 and 1 | 44, 45 | [source][SDR] |
 | `lan2` PHY reset | 46 | [source][DTS] |
 
@@ -597,6 +639,13 @@ Citation keys:
   builds' pin and clock settings.
 - `[GH10]`: GitHub discussion 10 in w1700k/builds, "W1700K2 Support?", 2026-05-12 to
   2026-06-06. It carries a HW2.1 unit's stock layout and the RTL8261CE driver work on it.
+- `[T0X0]`: t0x0/w1700k at commit `c98f97fa926d` (2026-11-30), `docs/ag3352.md`. The
+  repository derives from h0m3us3r/w1700k. The page reports live tests on its author's unit,
+  a disassembly of the stock `gnss_demo.bin` and `anld`, and readings of Airoha's AG3352
+  datasheet, v1.1.
+- `[PINCTRL]`: Linux `drivers/pinctrl/airoha/pinctrl-an7581.c`, master branch read
+  2026-12-04, last changed in commit `449938968136` (2026-09-01): the chip SCU's
+  pin-function registers and the pin groups.
 - `[Z2M]`: GitHub discussion 28627 in Koenkk/zigbee2mqtt, "Quantum Fiber 360 Wi-Fi 7 Pods
   (Gemtek W1700k) - unknown protocol", 2025-09-14. It carries the EFR32's part number and its
   answer to a keypress.
@@ -614,7 +663,8 @@ outside this repository. All were taken on 2026-12-04:
 - `[STOCKLOG]`: the console from power-on through the stock firmware's boot. At the vendor
   U-Boot's prompt it includes `printenv` and `md.l 0x1fb0005c 1`.
 - `[DUMP]`: `nanddump` images of the stock partitions, read in the stock firmware's failsafe
-  shell. The stock root filesystem and the `dsd` strings were read from them.
+  shell. The stock root filesystem, the stock device tree and the `dsd` strings were read
+  from them.
 - `[INSTALLLOG]`: the console of the community installer's run, and the first boots of the
   community `ubi2` and `SNAPSHOT` builds.
 - `[PROBE]`: sysfs, `/proc`, `uci` and `ethtool` output from the running community

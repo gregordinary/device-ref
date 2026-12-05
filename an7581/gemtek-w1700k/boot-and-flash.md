@@ -1,7 +1,8 @@
 # Gemtek W1700K boot chain and flash layout
 
 This document states how the W1700K boots and how its 512 MiB SPI NAND is laid out, under the
-stock firmware and under OpenWrt. It also states which parts of the flash each stage owns.
+stock firmware and under OpenWrt. It also states which parts of the flash each stage owns, and
+what the stock firmware exposes on the network.
 The reader is porting a bootloader or an operating system to the board, or recovering one. The
 [hardware reference](hardware-reference.md) states the board's parts. The
 [AN7581 system reference](../system-reference.md#boot-security) states the SoC's boot ROM.
@@ -10,7 +11,9 @@ One of the three reference units was measured on 2026-12-04: a HW2.1 unit with a
 NAND. It ran its stock firmware, then the community installer and two community builds (see
 [community builds](openwrt-status.md#community-builds)). "The reference unit" below means that
 unit, and its results are `[measured]`. Every other claim is `[source]`, `[consensus]` or
-`[reported]`.
+`[reported]`. A second HW2.1 unit, still on stock firmware, was measured on the network on
+2026-12-05. Those results are `[measured]` too (see
+[the stock firmware on the network](#the-stock-firmware-on-the-network)).
 
 ## The boot chain
 
@@ -388,7 +391,7 @@ retire a block (see [reads that retire a block](#reads-that-retire-a-block)). Tw
 
 | Offset | Length | Contents |
 |---|---|---|
-| `0x40_0000` | `0x1000` | Key-value strings: `wan_mac`, `lan_mac`, `fan_id`, `serial_number`, and the stock credentials |
+| `0x40_0000` | `0x1000` | Key-value strings: `wan_mac`, `lan_mac`, `fan_id`, `serial_number`, and the stock credentials `admin_username` and `admin_password` (see [the stock firmware on the network](#the-stock-firmware-on-the-network)) |
 | `0x40_1000` | | Certificates (DER) |
 | `0x40_5000` | `0x1e00` | The MT7996 calibration EEPROM. It starts with the chip ID, `90 79` |
 
@@ -402,6 +405,60 @@ found the EEPROM at `0x40_5000` [measured, 2026-12-04][INSTALLLOG].
 > so a dump from OpenWrt is a complete copy [source][DTS]. On the reference unit, OpenWrt's
 > read of `vendor` matched the stock kernel's dumps of `bootloader` and `dsd` byte for byte
 > [measured, 2026-12-04][DUMP].
+
+## The stock firmware on the network
+
+The stock firmware is an ISP gateway that activates against its provider. Before activation it
+hunts for an upstream rather than serving a LAN. The facts here come from a second HW2.1 unit
+on stock firmware, scanned on 2026-12-05 [measured, 2026-12-05, 5.4.55][NETSCAN].
+
+### Default configuration
+
+The stock `/etc/config/network` places the switch VLANs and the WAN MAC (`eth0.1`, `eth0.2`,
+`eth0.8` and `ae_wan`) in one bridge. The bridge is a DHCP client, with STP on and no static
+address [source][STOCKCFG]. So an unactivated unit on any 1G port sends DHCP and PPPoE
+discovery and answers nothing. It holds no address and runs no DHCP server, so a host on the
+port gets no lease and no ARP reply [measured, 2026-12-05, 5.4.55][NETSCAN]. Failsafe shows the
+same `eth0`-versus-`eth0.N` split (see [reading the stock flash](#reading-the-stock-flash)):
+the switch ports reach the bridge, not bare `eth0`.
+
+### Reaching it
+
+A host on a 1G port that runs a DHCP server leases the unit an address, and it then answers
+there. On that address it carries these services [measured, 2026-12-05, 5.4.55][NETSCAN]:
+
+| Port | Service |
+|---|---|
+| 53/tcp, 53/udp | DNS resolver |
+| 80/tcp | HTTP, a redirect to 443 |
+| 443/tcp | HTTPS admin, `lighttpd` |
+| 5000/tcp, 1900/udp | UPnP IGDv2 (`MiniUPnP`), with SSDP |
+| 5351/udp | NAT-PMP |
+
+It runs no SSH and no Telnet, and nothing listens on 7547 [measured, 2026-12-05, 5.4.55][NETSCAN].
+The TR-069 client dials out. It does not accept connections [inferred].
+
+### The admin interface
+
+`lighttpd` redirects every path to a login page. On an unactivated unit that page returns 404
+[measured, 2026-12-05, 5.4.55][NETSCAN]. Its files install during onboarding [inferred]. The
+certificate is DigiCert-issued, for the provider's Quantum Fiber and CenturyLink management
+names, valid through 2025-10-14 [measured, 2026-12-05, 5.4.55][NETSCAN].
+
+The login takes `dsd`'s `admin_username`, which reads `admin`, and a per-unit `admin_password`.
+There is no shared default (see [factory data](#factory-data)) [measured, 2026-12-04][DUMP].
+The UPnP device description names the maker Axon Networks and the model `W1700K`
+[measured, 2026-12-05, 5.4.55][NETSCAN]. The vendor bootloader's `AXON` name is the same maker
+[inferred].
+
+On reaching an upstream the unit resolves the provider's NTP hosts and an Axon Networks
+onboarding service [measured, 2026-12-05, 5.4.55][NETSCAN].
+
+> [!CAUTION]
+> **Keep a stock unit off the internet while porting.** On reaching an upstream it syncs time,
+> contacts the onboarding service, provisions itself, and can update its firmware. An update
+> can replace the vendor bootloader a port relies on (see [versions](#versions)). Lease it an
+> address on an isolated segment with no route onward.
 
 ## OpenWrt flash layout
 
@@ -636,3 +693,13 @@ outside this repository. All were taken on 2026-12-04:
   `SNAPSHOT` build of 2026-11-25, and that build's first boot.
 - `[PROBE]`: sysfs, `/proc`, `ubinfo`, `uci` and `ethtool` output from the running
   `SNAPSHOT` build, Linux 6.18.64.
+- `[STOCKCFG]`: the stock firmware's `/etc/config/network` and preinit scripts, read from
+  the reference unit's `tclinux` (mtd5) squashfs.
+
+A capture from a second HW2.1 unit, still on its stock firmware, kept with its evidence
+outside this repository:
+
+- `[NETSCAN]`: an active network scan of the stock firmware on 2026-12-05. It holds the DHCP
+  and PPPoE discovery the unit sends, and the services it exposes once a host leases it an
+  address. It also holds its TLS certificate, its UPnP device description, and the names it
+  resolves on reaching an upstream. Linux 5.4.55.

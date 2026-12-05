@@ -110,7 +110,7 @@ to it.
 | The AN7581 CPU, operating points, boot security, address map, UARTs, pin mux, PCIe, thermal and crypto | `an7581/system-reference.md` |
 | The AN7581 GDMs, QDMA, switch, PCS blocks, PPE, NPU and network errata | `an7581/network-reference.md` |
 | The W1700K revisions, parts, ports, radios, console, power and GPIO assignments | `an7581/gemtek-w1700k/hardware-reference.md` |
-| The W1700K vendor U-Boot, vendor bad-block area, flash layouts, chainloader and installer | `an7581/gemtek-w1700k/boot-and-flash.md` |
+| The W1700K vendor U-Boot, vendor bad-block area, flash layouts, chainloader, installer and the stock firmware's network surface | `an7581/gemtek-w1700k/boot-and-flash.md` |
 | What OpenWrt drives on the W1700K | `an7581/gemtek-w1700k/openwrt-status.md` |
 | The MT7996 identity, host interface, processors, firmware, eFuse hazard, EEPROM and A-dies | `mt7996/wifi-reference.md` |
 | The EFR32MG21 identity, memory, radio, security, Gecko bootloader, host protocols and coexistence | `efr32mg21/radio-reference.md` |

@@ -224,6 +224,10 @@ The `factory` volume's layout [source][INSTALLER][DTS]:
 Linux mounts the root from the `fit` volume: `ubi.block=0,fit root=/dev/fit0`, with the console
 on ttyS0 [source][DTS]. Sysupgrade writes the new FIT into `fit` [source][BASEFILES].
 
+On the W1700K, sysupgrade never writes `factory`, so only the installer builds that volume. The
+XR1710G's sysupgrade, by contrast, rebuilds a missing or invalid `factory` from the vendor
+partition before it writes the firmware [source][BASEFILES].
+
 ### Layout versions
 
 OpenWrt's image carries `DEVICE_COMPAT_VERSION := 2.0` for this layout [source][IMAGE]. An
@@ -330,8 +334,8 @@ A unit returns to stock by rewriting a vendor image from `0x60_0000` and restori
 
 Citation keys:
 
-- `[DTS]`: OpenWrt `target/linux/airoha/dts/an7581-w1700k-ubi.dts`, main branch at commit
-  `706052b20fd1` (2026-11-07).
+- `[DTS]`: OpenWrt `target/linux/airoha/dts/an7581-w1700k-ubi.dts` and
+  `an7581-gemtek-common.dtsi`, main branch at commit `fb742de8e512` (2026-11-25).
 - `[DTSI]`: the same tree's `an7581.dtsi`.
 - `[IMAGE]`: the same tree's `target/linux/airoha/image/an7581.mk`, the `gemtek_w1700k-ubi`
   device.
@@ -350,6 +354,6 @@ Citation keys:
 - `[GH10]`: GitHub discussion 10 in w1700k/builds, "W1700K2 Support?", 2026-05-12 to
   2026-06-06. It carries a HW2.1 unit's stock layout and the RTL8261CE driver work on it.
 - `[T<n>]`: post n of the OpenWrt forum thread "Quantum Fiber W1700k support", topic 222776,
-  read 2026-11-07.
+  read 2026-11-07 through post 4049 and 2026-11-25 through post 4084.
 - `[B<n>]`: post n of the OpenWrt forum thread "Gemtek W1700K Community Builds", topic 249319,
-  read 2026-11-07.
+  read 2026-11-07 through post 530 and 2026-11-25 through post 531.

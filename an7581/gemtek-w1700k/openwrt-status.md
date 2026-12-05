@@ -14,7 +14,7 @@ Snapshot images are therefore the only official builds.
 
 | Property | Value |
 |---|---|
-| Kernel | Linux 6.18 since 2026-06-04. The snapshot of 2026-11-07 runs 6.18.60 |
+| Kernel | Linux 6.18 since 2026-06-04. The snapshot of 2026-11-24 runs 6.18.64 |
 | Package manager | `apk` |
 | Device packages | `airoha-en7581-mt7996-npu-firmware`, `fitblk`, `kmod-hwmon-nct7802`, `kmod-mt7996-firmware`, `wpad-basic-mbedtls`, `rtl826x-firmware`, `rtl8261c-firmware` |
 | Layout | Compat version 2.0 (see [layout versions](boot-and-flash.md#layout-versions)) |
@@ -38,7 +38,8 @@ reference unit. A row's date is the date of the newest post or commit it rests o
 | NAND and UBI | Works. Linux leaves the vendor bad-block area alone | [source][DTS] | [Bad-block area](boot-and-flash.md#the-vendor-bad-block-area) |
 | `wan`, 10G, HW1.x | Works | [consensus][T3453][T4046], 2026-11 | [Ethernet](hardware-reference.md#ethernet) |
 | `lan2`, 10G, HW1.x | Fails to link at some boots on some units | [reported][T3879][T3883], 2026-08 | [PLL band search](../network-reference.md#erratum-1-the-10g-link-does-not-come-up) |
-| `wan` and `lan2`, 10G, HW2.1 | Works from about 2026-09-24 | [consensus][T3961][B477], 2026-09 | [The 10G PHYs](hardware-reference.md#the-10g-phys) |
+| `wan` and `lan2`, 10G, HW2.1 | Works from about 2026-09-24. One unit linked on neither port, at any speed, and linked on both under a community build | [consensus][T3961][B477], 2026-09. [reported][T4055][T4063], 2026-11 | [The 10G PHYs](hardware-reference.md#the-10g-phys), [PCS](../network-reference.md#pcs-and-serdes) |
+| `wan` with a 2.5G link partner | Unreliable on some units: no link at some boots, or a link that stops passing frames | [reported][T4052][T4084], 2026-11 | [PCS](../network-reference.md#pcs-and-serdes) |
 | `lan3`, `lan4`, 1G | Works | [consensus][T3453][B166] | [Ethernet](hardware-reference.md#ethernet) |
 | VLAN-aware bridge across `lan2` and the switch ports, with Wi-Fi | Works from commit `5808e5db4be0`, 2026-10-05 | [reported][B500][B501] | [Bridging across GDMs](../network-reference.md#bridging-across-the-switch-and-a-gdm) |
 | PPPoE on a tagged WAN | Works | [reported][T3854], 2026-08 | |
@@ -57,7 +58,26 @@ reference unit. A row's date is the date of the newest post or commit it rests o
 | Fan and hardware monitor | Works, on the vendor fan curve | [consensus][T3489][B15], [source][BASEFILES] | [Cooling](hardware-reference.md#cooling-and-monitoring) |
 | LEDs and reset button | Works. The 10G port LEDs from 2026-09-24 | [source][DTS][HISTORY] | [GPIO assignments](hardware-reference.md#board-gpio-assignments) |
 | GNSS on ttyS2 | Works at 921600, set as 460800 without the baud fix | [reported][T3759][T3804], 2026-07 | [AG3352Q](hardware-reference.md#ag3352q-gnss) |
-| EFR32 on ttyS1 | Works at 115200, set as 230400 without the baud fix. Zigbee NCP, OpenThread RCP and multiprotocol RCP firmware run after a BGAPI DFU flash | [consensus][T3718][T3803][T3805][T3962], 2026-09 | [EFR32MG21](hardware-reference.md#efr32mg21) |
+| EFR32 on ttyS1 | Works at 115200, set as 230400 without the baud fix. Zigbee NCP, OpenThread RCP and multiprotocol RCP firmware run after a BGAPI DFU flash. OpenThread is stable at 230400 with a 256-byte receive buffer in the radio's firmware | [consensus][T3718][T3803][T3805][T3962], 2026-09. [consensus][T4057][T4074], 2026-11 | [EFR32MG21](hardware-reference.md#efr32mg21) |
+
+The HW2.1 unit that linked on neither 10G port ran an official snapshot of unstated date.
+Its 1G ports worked, and its kernel logged each cable insertion [reported][T4054][T4055]. A
+w1700k/builds image, unnamed, brought up both 10G ports and the 6 GHz radio [reported][T4063].
+As of 2026-11-25, both trees those images build from run the PCS's manual receive calibration
+on E2 silicon, which OpenWrt main skips (see
+[PCS and SerDes](../network-reference.md#pcs-and-serdes)) [source][FANBOY][PCSDRV]. The
+calibration is not established as the fix.
+
+Two reports concern `wan` at 2.5G:
+
+- On two units, `wan` sometimes fails to link to a 2.5G partner, depending on the build.
+  `lan2` links to the same partner [reported][T4052].
+- On one HW1.x unit, a 2.5G link to a cable modem stopped passing frames three times in 11
+  days. The link stayed up, and the modem's neighbor entry on `wan` read `INCOMPLETE`. A
+  reboot restored traffic. The unit had been stable on the modem's 1G port [reported][T4084].
+
+Routed throughput through the two 10G ports, measured on the XR1710G, is in
+[PPE](../network-reference.md#ppe).
 
 `5808e5db4be0` fixes a Wi-Fi to LAN regression for layouts with 802.1Q subinterfaces in
 separate bridges [reported][B501]. Earlier VLAN-filtering setups dropped DHCP from Wi-Fi
@@ -65,13 +85,18 @@ clients on some community builds [reported][B179][B182].
 
 ## Community builds
 
-These builds were most discussed as of 2026-11-07 [consensus][B527][B530]:
+These builds were most discussed as of 2026-11-25 [consensus][B527][B530][T4061]. The
+w1700k/builds project publishes them daily, from OpenWRT-fanboy's trees [source][WBUILDS]:
 
 | Build | Base | Differences from the snapshot |
 |---|---|---|
-| OpenWRT-fanboy `snapshot` | The official snapshot | PHY and NPU load fixes, a regulatory database that allows 6 GHz in the US, official kernel ABI |
-| OpenWRT-fanboy `ubi2` | Main, rebuilt daily | Bridge flowtable offload, `lan2` link fixes, the regulatory patch, more packages |
-| `-oc` variants of either | As above | CPU table shifted 200 MHz up at unchanged voltages |
+| `SNAPSHOT` | The official snapshot | Manual PCS receive calibration on E2 silicon. PHY resets released before the MDIO scan. A regulatory database that allows 6 GHz and UNII-4 in the US. The NAND's SPI clock at 33 MHz. W25N04LV support. The official kernel ABI |
+| `ubi2` | Main, rebuilt daily | Bridge flowtable offload, `lan2` link fixes, the regulatory patch, per-interface transmit power, the `performance` CPU governor, more packages |
+| `kernel73`, `kernel74` | Main on Linux 7.3 or 7.4 | The `ubi2` changes, with the upstream AN7581 fixes of those kernels [reported][T4067][T4076] |
+| `-oc` variants | As above | CPU table shifted 200 MHz up at unchanged voltages |
+
+Sources for the table: [source][WBUILDS][FANBOY], except where a row cites a post. Multi-link
+settings in the community builds' LuCI do not survive a reboot [reported][T4063][B531].
 
 The AN7581's [operating points](../system-reference.md#operating-points) give the panics an
 `-oc` table causes on some units.
@@ -80,16 +105,25 @@ The AN7581's [operating points](../system-reference.md#operating-points) give th
 
 Citation keys:
 
-- `[TREE]`: OpenWrt's `openwrt-25.12` branch, `target/linux/airoha/dts/`, read 2026-11-07.
+- `[TREE]`: OpenWrt's `openwrt-25.12` branch, `target/linux/airoha/dts/`, read 2026-11-25.
 - `[HISTORY]`: the commit history of OpenWrt main's
-  `target/linux/airoha/dts/an7581-w1700k-ubi.dts`, read 2026-11-07. It runs from
-  `99307582de` "airoha: add support for Gemtek W1700K" (2026-03-10) to `18304dd747`
-  "airoha: an7581: add PHY LEDs for the Gemtek W1700K" (2026-09-24).
-- `[DTS]`, `[IMAGE]`, `[BASEFILES]`: OpenWrt main at commit `706052b20fd1`:
-  `an7581-w1700k-ubi.dts`, `image/an7581.mk`, and `base-files/etc/init.d/airoha_fan`.
+  `target/linux/airoha/dts/an7581-w1700k-ubi.dts`, read 2026-11-25. It runs from
+  `99307582de` "airoha: add support for Gemtek W1700K" (2026-03-10) to `fefe6d88c328`
+  "airoha: an7581: move the Gemtek W1700K DTS into a common dtsi" (2026-11-24). That commit
+  leaves the devicetree unchanged apart from node names.
+- `[DTS]`, `[IMAGE]`, `[BASEFILES]`: OpenWrt main at commit `fb742de8e512` (2026-11-25):
+  `an7581-w1700k-ubi.dts` with `an7581-gemtek-common.dtsi`, `image/an7581.mk`, and
+  `base-files/etc/init.d/airoha_fan`.
+- `[PCSDRV]`: the same tree's
+  `patches-6.18/310-09-net-pcs-airoha-add-PCS-driver-for-Airoha-AN7581-SoC.patch`.
 - `[SNAPSHOT]`: downloads.openwrt.org/snapshots/targets/airoha/an7581/, build
-  `r38181-85e54359cf` of 2026-11-07: `profiles.json` and the sysupgrade image's FIT header.
+  `r38550-ce51f2ff0f` of 2026-11-24: `profiles.json`.
+- `[WBUILDS]`: github.com/w1700k/builds, its `user/*/settings.ini` and the release notes of
+  its 2026-11-25 releases.
+- `[FANBOY]`: OpenWRT-fanboy/OpenW1700k, branch `snapshot` at commit `a224501855`
+  "Reliability and compatibility patches" (2026-11-25), its patches `745` and `746`. The
+  `ubi2` branch carries the same two patches, read 2026-11-25.
 - `[T<n>]`: post n of the OpenWrt forum thread "Quantum Fiber W1700k support", topic 222776,
-  read 2026-11-07.
+  read 2026-11-07 through post 4049 and 2026-11-25 through post 4084.
 - `[B<n>]`: post n of the OpenWrt forum thread "Gemtek W1700K Community Builds", topic 249319,
-  read 2026-11-07.
+  read 2026-11-07 through post 530 and 2026-11-25 through post 531.

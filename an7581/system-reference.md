@@ -54,6 +54,7 @@ The suffix grades the CPU clock: an AN7581GT is rated 1.3 GHz and an AN7581PT 1.
 | L2 | 512 KiB in the tree. The vendor firmware splits it into 256 KiB of cache and 256 KiB of SRAM |
 | Timer | Arm generic timer at 25 MHz |
 | PSCI | 1.1, through SMC |
+| Performance monitor | `arm,cortex-a53-pmu`, on PPI 7, in the tree from 2026-11-23 |
 | Crypto extensions | Absent |
 
 Sources: [consensus][T50][T143][T3453], [source][DTSI], [reported][T3492]. The vendor firmware
@@ -86,6 +87,11 @@ The boot ROM loads BL2 from the start of flash. BL2 prints `Secure key exist` on
 secure-boot key is fused, and the boot ROM then runs a BL2 signed with that key only
 [consensus][T143][T472][T565]. BL31 verifies the vendor's firmware images against a SHA-512
 digest of the root key, held in eFuse [source][SDR].
+
+OpenWrt's 6.18 kernels read eFuse words through a BL31 service, SMC function ID
+`0x8200_0005`, with the `airoha,an7581-efuses` driver. Before 2026-11-11 the driver called
+`0x8200_0001`, which selects no eFuse service [source][NVMEM]. `an7581.dtsi` declares no eFuse
+node [source][DTSI].
 
 The boot ROM also has an XMODEM loader. Holding GPIO0 low at power-on starts it: the console
 prints `Press x`, then `CCCC` [reported][T511][T565]. With the key fused, the loader accepts
@@ -156,6 +162,19 @@ Sources: [source][DTSI].
 > for 230400 gives 115200 on uart2. On hsuart3, asking for 460800 gives 921600, while 230400
 > gives 230400 [reported][T3788][T3804]. Measure the rate a setting gives before relying on
 > it.
+
+Two vendor registers set each port's rate. `XINCLKDR` divides the input clock, and `XYD`
+scales the result by x/y, with y at 65000 [source][UART8250][UARTOWRT]. The mainline driver
+takes that input as a fixed 20 MHz, whatever the tree's `clock-frequency` says
+[source][UART8250]. Two drivers program the registers:
+
+- **OpenWrt's 6.18 kernels:** a patch adds `8250_en7523.c`, bound through `8250_of`. It
+  treats every `airoha,en7523-uart` port alike, with an 8-byte FIFO [source][UARTOWRT].
+  OpenWrt's tree gives hsuart3 that compatible as well [source][DTSI].
+- **Mainline Linux, from 7.4-rc1:** `8250_airoha.c` binds `airoha,en7523-uart` and
+  `airoha,an7581-hsuart`. For the HSUART it halves x, and it gives the HSUART a 128-byte FIFO
+  against the UART's 8 bytes [source][UART8250]. hsuart3 takes those settings only under the
+  HSUART compatible.
 
 ## GPIO and pin mux
 
@@ -249,8 +268,15 @@ The TRNG at `0x1faa_1000` runs in DRBG mode under Linux [reported][B166].
 Citation keys:
 
 - `[DTSI]`: OpenWrt `target/linux/airoha/dts/an7581.dtsi`, main branch at commit
-  `706052b20fd1` (2026-11-07).
-- `[DTS]`: the same tree's `an7581-w1700k-ubi.dts`.
+  `fb742de8e512` (2026-11-25).
+- `[DTS]`: the same tree's `an7581-w1700k-ubi.dts` and `an7581-gemtek-common.dtsi`.
+- `[NVMEM]`: the same tree's
+  `patches-6.18/231-nvmem-airoha-smc-efuses-Fix-the-SMC-function-ID-for-eFuse-read.patch`,
+  from commit `7445c6917638` (2026-11-11).
+- `[UARTOWRT]`: the same tree's `patches-6.18/886-uart-add-en7523-support.patch`.
+- `[UART8250]`: Linux commit `92a8133c44de`, "serial: 8250: Add Airoha SoC UART and HSUART
+  support" (2026-09-23), first in v7.4-rc1. Read: `drivers/tty/serial/8250/8250_airoha.c`,
+  and the port types the commit adds to `8250_port.c`.
 - `[SDR]`: h0m3us3r/w1700k-sdr at commit `0b0413e`: `include/hw/an7581/pcie.h`, `memmap.h`
   and `w1700k_board.h`. Its measurements were taken on the project's own W1700K units, so
   they are graded `[reported]` here.
@@ -261,6 +287,6 @@ Citation keys:
 - `[TEARDOWN]`: hungvu.tech, "Quantum Fiber W1700K teardown, board view, and UART pins",
   2024-10-01: a stock boot log.
 - `[T<n>]`: post n of the OpenWrt forum thread "Quantum Fiber W1700k support", topic 222776,
-  read 2026-11-07.
+  read 2026-11-07 through post 4049 and 2026-11-25 through post 4084.
 - `[B<n>]`: post n of the OpenWrt forum thread "Gemtek W1700K Community Builds", topic 249319,
-  read 2026-11-07.
+  read 2026-11-07 through post 530 and 2026-11-25 through post 531.

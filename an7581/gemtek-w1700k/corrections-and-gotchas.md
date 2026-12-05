@@ -40,7 +40,8 @@ Sysupgrades failed about 3% of the time under the 1.0 layout [reported][T2754]. 
 clock was suspected, and a 25 MHz clock stopped the 10G ports working [reported][T2821][T2850].
 The cause was the vendor U-Boot rewriting its bad-block table inside UBI (see
 [the vendor bad-block area](boot-and-flash.md#the-vendor-bad-block-area)) [reported][T3039].
-Keep the SPI clock at the tree's 50 MHz.
+Keep the SPI clock at the tree's 50 MHz: a lower clock does not prevent those bricks. One
+community build sets 33 MHz as of 2026-11-25, citing sysupgrade reliability [source][FANBOY].
 
 ## Traps
 
@@ -51,6 +52,11 @@ settings [reported][T3788][T3804]. Configure ttyS1 at 230400 to talk to the EFR3
 [reported][T3805]. On ttyS2, a setting of 460800 gives the GNSS receiver's 921600, and 230400
 gives 230400 [reported][T3788][T3804]. A fix exists in a community tree, commit `39b52709`
 [reported][T3804]. Check the rate on a scope before blaming the peripheral.
+
+Mainline Linux carries its own Airoha UART driver from 7.4-rc1, and a backport to OpenWrt's
+6.18 kernels has been suggested [reported][T4075]. That driver scales the HSUART only under
+the `airoha,an7581-hsuart` compatible, which OpenWrt's tree does not give hsuart3 (see the
+[system reference](../system-reference.md#uarts)).
 
 ### A missing NPU firmware looks like a brick
 
@@ -73,6 +79,7 @@ Failing supplies have caused dead Wi-Fi, PCIe errors and boot loops on several u
 | Sysupgrade refuses a different layout version | [Layout versions](boot-and-flash.md#layout-versions) |
 | The console's pin order is disputed | [The console header](hardware-reference.md#the-console-header) |
 | A GNSS strap footprint starts the receiver in download mode | [AG3352Q GNSS](hardware-reference.md#ag3352q-gnss) |
+| A 2.5G `wan` link can stop passing frames with no link change | [Subsystem status](openwrt-status.md#subsystem-status) |
 | A frequency above its voltage panics some units | [Operating points](../system-reference.md#operating-points) |
 | A CPU read the endpoint never completes hard-locks the SoC | [AN7581 PCIe](../system-reference.md#pcie) |
 | Reads in the MT7996's WFSYS domain wedge the chip | [MT7996 BAR0 map](../../mt7996/wifi-reference.md#bar0-map) |
@@ -86,8 +93,8 @@ Failing supplies have caused dead Wi-Fi, PCIe errors and boot loops on several u
 
 Citation keys:
 
-- `[DTS]`: OpenWrt `target/linux/airoha/dts/an7581-w1700k-ubi.dts`, main branch at commit
-  `706052b20fd1` (2026-11-07).
+- `[DTS]`: OpenWrt `target/linux/airoha/dts/an7581-w1700k-ubi.dts` and
+  `an7581-gemtek-common.dtsi`, main branch at commit `fb742de8e512` (2026-11-25).
 - `[DTSI]`: the same tree's `an7581.dtsi`: the NAND node, which carries no bad-block property.
 - `[SDR]`: h0m3us3r/w1700k-sdr at commit `0b0413e`, `platform/bmt/README.md`: its account of
   OpenWrt's `mtk_bmt`.
@@ -100,12 +107,14 @@ Citation keys:
 - `[FCCAPI]`: the FCCID.io API's `/frequency` records for MXF-W1700K2, MXF-W1700K,
   MXF-W1701K and MXF-XR1710G, queried 2026-11-08 UTC. They are FCC-sourced grant rows held by
   FCCID.io (fccid.io), marked complete.
+- `[FANBOY]`: OpenWRT-fanboy/OpenW1700k, branch `snapshot` at commit `a224501855`
+  (2026-11-25): its change to the NAND node's `spi-max-frequency`.
 - `[RM]`: Silicon Labs, *EFR32xG21 Wireless Gecko Reference Manual*, Rev. 1.0, 2024-01.
 - `[USF]`: NabuCasa/universal-silabs-flasher v1.3.0 (`aa6a133`).
 - `[GTX]`: gtxaspec/w1700k-efr32 at `3b9a61b`, `README.md`: measured on HW2.1.
 - `[DOER]`: doer.ee, "W1700K" reverse-engineering pages, 2026-09-13: measured on the author's
   own units.
 - `[T<n>]`: post n of the OpenWrt forum thread "Quantum Fiber W1700k support", topic 222776,
-  read 2026-11-07.
+  read 2026-11-07 through post 4049 and 2026-11-25 through post 4084.
 - `[B<n>]`: post n of the OpenWrt forum thread "Gemtek W1700K Community Builds", topic 249319,
-  read 2026-11-07.
+  read 2026-11-07 through post 530 and 2026-11-25 through post 531.

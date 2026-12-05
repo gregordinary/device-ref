@@ -44,6 +44,11 @@ profile is `gemtek_w1700k-ubi`, which also carries the CenturyLink, Lumen and Qu
 names [source][IMAGE]. The `-ubi` names belong to OpenWrt's flash layout, not to a hardware
 variant (see [boot chain and flash layout](boot-and-flash.md)).
 
+Since 2026-11-24 the board's `.dts` holds only what is the W1700K's own. That is its model,
+the GPIO LEDs of `lan3` and `lan4`, the 10G PHYs' LEDs, and the UARTs of the EFR32 and the
+GNSS receiver. The rest sits in `an7581-gemtek-common.dtsi`, which the XR1710G shares
+[source][DTS][XRDTS].
+
 The stock firmware's tree is compatible with `econet,en7581` [reported][T30]. EcoNet is
 Airoha's former name, and the stock bootloader and environment carry it
 [reported][TEARDOWN].
@@ -93,10 +98,16 @@ Two related Gemtek boards share the platform:
 | Board | FCC ID | Differences |
 |---|---|---|
 | W1701K, the access-point sibling | MXF-W1701K | Firmware named `W1K001`/`W1K002` [reported][T3285]. Its grants list Bluetooth LE and 802.15.4 at 0.01 W [source][FCCAPI] |
-| Brightspeed XR1710G | MXF-XR1710G | RTL8261BE 10G PHYs [reported][SKY]. No GNSS receiver or EFR32 [reported][T1974], and its grants list no Bluetooth LE or 802.15.4 band [source][FCCAPI] |
+| Brightspeed XR1710G | MXF-XR1710G | RTL8261BE 10G PHYs [reported][SKY]. No GNSS receiver or EFR32 [reported][T1974], and its grants list no Bluetooth LE or 802.15.4 band [source][FCCAPI]. Its `lan3` and `lan4` LEDs hang off the switch PHYs. OpenWrt main supports it as `gemtek_xr1710g-ubi` from 2026-11-24 [source][XRDTS] |
 
 The community installer accepts serial numbers that start with `W1700K`, `W1701K` or
 `XR1710G` [source][INSTALLER].
+
+The XR1710G carries a W25N04KV and the stock bootloader AXON 1.6, and OpenWrt installs on it
+through the same chainloader route [reported][XRCOMMIT]. Its sysupgrade builds the `factory`
+volume from the vendor partition when the volume is missing or invalid. It checks that the
+serial number starts with `XR1710G` first. On the W1700K, sysupgrade leaves the volume to
+the installer [source][BASEFILES].
 
 ## Parts
 
@@ -161,6 +172,9 @@ asserted and 200 ms after release [source][DTS]. The two parts differ in their n
   that setting, `wan` links at 10G and receives no frames [reported][GH10]. The W1700K2 FCC
   sample's two PHYs are marked `RTL8261CE`, each beside its own 50 MHz crystal
   [source][FCC2].
+
+The PCS's receive calibration also decides whether a 10G link comes up. OpenWrt runs it by
+hand only on silicon before E2 (see [PCS and SerDes](../network-reference.md#pcs-and-serdes)).
 
 Each PHY drives the LEDs of its own port, on its LED outputs 2 (yellow) and 3 (green)
 [source][DTS]. Linux also reads each PHY's temperature through the Realtek PHY hwmon driver.
@@ -262,6 +276,16 @@ read the layout as wired [reported][T511][T555], and two pin maps show only TX a
 [reported][GTX][DOER]. The Airoha 16550 driver has no automatic flow control
 [reported][T511]. Community builds for the board use USART0 on PA05 and PA06 without flow
 control, with HFXO CTUNE 128 [source][SWB], [reported][GTX].
+
+With no flow control in use, the EFR32's receive buffer has to absorb each burst from the
+host [inferred]. An OpenThread RCP's link to the host is stable at 230400 baud once
+`SL_IOSTREAM_USART_VCOM_RX_BUFFER_SIZE` is 256 bytes in the radio's firmware:
+
+- One poster ran a Thread border router on four units for four weeks with no host-side crash,
+  on a host carrying the baud fix [reported][T4057][T4065].
+- A second poster's timeouts stopped with the same setting [reported][T4074]. With the default
+  buffer, that poster's builds timed out about 10 times an hour at 115200, 230400 and 460800
+  [reported][T4064]. At 460800, buffers of 512 to 2048 bytes stayed unstable [reported][T4074].
 
 #### Factory firmware
 
@@ -391,7 +415,8 @@ The tree's `serial0` alias is `uart1`, and its `stdout-path` is `serial0:115200n
 > **The Airoha UARTs run at the wrong baud for some settings on OpenWrt's 6.18 kernels.**
 > ttyS1 needs a setting of 230400 to talk at 115200, and 460800 on ttyS2 gives 921600
 > [reported][T3788][T3804]. A fix exists out of tree (see the
-> [corrections](corrections-and-gotchas.md#the-airoha-uart-baud-divider)).
+> [corrections](corrections-and-gotchas.md#the-airoha-uart-baud-divider)). Mainline Linux
+> carries a separate driver from 7.4-rc1 (see the [system reference](../system-reference.md#uarts)).
 
 ## Memory and storage
 
@@ -493,12 +518,16 @@ which part between the gray and white shells from the port side or the vents
 
 Citation keys:
 
-- `[DTS]`: OpenWrt `target/linux/airoha/dts/an7581-w1700k-ubi.dts`, main branch at commit
-  `706052b20fd1` (2026-11-07).
+- `[DTS]`: OpenWrt `target/linux/airoha/dts/an7581-w1700k-ubi.dts` and
+  `an7581-gemtek-common.dtsi`, main branch at commit `fb742de8e512` (2026-11-25).
+- `[XRDTS]`: the same tree's `an7581-gemtek_xr1710g-ubi.dts`.
 - `[DTSI]`: the same tree's `an7581.dtsi`, `an7581-npu-mt7996.dtsi` and
   `an7581-npu-wlan.dtsi`.
 - `[BASEFILES]`: the same tree's `target/linux/airoha/an7581/base-files/`:
-  `etc/board.d/01_leds`, `etc/board.d/02_network` and `etc/init.d/airoha_fan`.
+  `etc/board.d/01_leds`, `etc/board.d/02_network`, `etc/init.d/airoha_fan` and
+  `lib/upgrade/platform.sh`.
+- `[XRCOMMIT]`: OpenWrt commit `980a7404d781`, "airoha: add support for Gemtek XR1710G"
+  (2026-11-24): its specification and installation notes.
 - `[IMAGE]`: the same tree's `target/linux/airoha/image/an7581.mk`, the `gemtek_w1700k-ubi`
   device.
 - `[INSTALLER]`: hurrian/w1700k-ubi-installer at commit `46df1f5`,
@@ -539,7 +568,7 @@ Citation keys:
 - `[SKY]`: skyboooox/ImmortalWrt-Gemtek-17xx at `3530f89`,
   `docs/reference/hardware-baseline.md`: measured on an XR1710G.
 - `[T<n>]`: post n of the OpenWrt forum thread "Quantum Fiber W1700k support", topic 222776,
-  read 2026-11-07. Its posts carry boot logs, command output and FCC-document readings from
-  posters' own units.
+  read 2026-11-07 through post 4049 and 2026-11-25 through post 4084. Its posts carry boot
+  logs, command output and FCC-document readings from posters' own units.
 - `[B<n>]`: post n of the OpenWrt forum thread "Gemtek W1700K Community Builds", topic 249319,
-  read 2026-11-07.
+  read 2026-11-07 through post 530 and 2026-11-25 through post 531.

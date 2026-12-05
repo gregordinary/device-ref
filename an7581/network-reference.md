@@ -120,8 +120,23 @@ The PCS driver is not in mainline Linux. OpenWrt carries it as a patch in its 6.
 `serdes_pon` and `serdes_ethernet` (see the
 [W1700K's boot chain](gemtek-w1700k/boot-and-flash.md#environment)).
 
-The PCS's receiver needs a manual calibration on silicon before E2 [reported][T3701]. The
-W1700K2's PON PCS needs it on E2 silicon as well [reported][T3701][T3883].
+OpenWrt's PCS driver calibrates the receiver by hand only on the Ethernet PCS,
+`airoha,an7581-pcs-eth`. It does so only when the SoC's product ID is below 2, on silicon
+before E2. Elsewhere it resets the clock and data recovery, and relies on the PCS's own
+calibration [source][PCSDRV]. The manual path checks that the frequency detector locks, and repeats the
+calibration up to 50 times. After the last try it logs `No FBCK Lock from FreqDet module` and
+the PCS stays down [source][PCSDRV]. The automatic path has no such check.
+
+Posters report the manual calibration as needed in these cases:
+
+- On silicon before E2 [reported][T3701].
+- On the W1700K2's PON PCS, on E2 silicon [reported][T3701][T3883].
+- On the Ethernet PCS of HW1.1 units, on E2 silicon. Without it, the receiver stayed stuck
+  on about 80% of cold boots [reported][FANBOY]. A community patch extends the manual path
+  to E2 for that reason [source][FANBOY].
+
+On the XR1710G, with RTL8261BE PHYs, the 10G ports sometimes come up without link, or lose
+it, when the receive calibration fails to lock [reported][XRCOMMIT].
 
 Each XSI MAC keeps debug counters from offset `0x104` (TX octets) and `0x190` (RX pause).
 Bits 5 and 4 of offset 0 enable TX and RX flow control [source][ACK72].
@@ -143,6 +158,26 @@ bits 21:20 the VPM [reported][B301].
 
 Linux exposes the table in debugfs, at `/sys/kernel/debug/ppe/bind` and `entries`
 [source][ACK72].
+
+### Throughput
+
+The PPE binds routed flows only. OpenWrt main's airoha target has no bridge offload, so
+traffic bridged between two GDMs, or between Ethernet and Wi-Fi, runs through the CPU
+[reported][XRPR].
+
+Two XR1710G units were measured with iperf3, on OpenWrt main of 2026-10-30 with the board's
+support added. The first three rows ran between a host on `lan2` and a host on `wan`, both
+linked at 10G. The last row is the second unit [reported][XRPR]:
+
+| Path | Throughput |
+|---|---|
+| Routed with flow offload, `lan2` to `wan` | 9.37 Gb/s, one stream, no retransmits |
+| Routed with flow offload, `wan` to `lan2` | 4.58 Gb/s, three streams, with retransmits |
+| Bridged, through the CPU | About 2.35 Gb/s, three streams |
+| Terminated on the router, `lan2` at 5G | 3.7 Gb/s sent, 1.85 Gb/s received |
+
+The CPU stayed idle in both routed directions. The loss from `wan` to `lan2` therefore lies
+in the hardware path from GDM2 to GDM4 [reported][XRPR]. Its cause is not established.
 
 ## NPU
 
@@ -265,8 +300,17 @@ Sources: [reported][ACK72].
 Citation keys:
 
 - `[DTSI]`: OpenWrt `target/linux/airoha/dts/an7581.dtsi`, `an7581-npu-mt7996.dtsi` and
-  `an7581-npu-wlan.dtsi`, main branch at commit `706052b20fd1` (2026-11-07).
-- `[DTS]`: the same tree's `an7581-w1700k-ubi.dts`.
+  `an7581-npu-wlan.dtsi`, main branch at commit `fb742de8e512` (2026-11-25).
+- `[DTS]`: the same tree's `an7581-w1700k-ubi.dts` and `an7581-gemtek-common.dtsi`.
+- `[PCSDRV]`: the same tree's
+  `patches-6.18/310-09-net-pcs-airoha-add-PCS-driver-for-Airoha-AN7581-SoC.patch`.
+- `[XRCOMMIT]`: OpenWrt commit `980a7404d781`, "airoha: add support for Gemtek XR1710G"
+  (2026-11-24), its known issues.
+- `[XRPR]`: the discussion of OpenWrt pull request 26296, 2026-10-30 to 2026-11-02: iperf3
+  runs on two XR1710G units, and the PR author's analysis of them.
+- `[FANBOY]`: OpenWRT-fanboy/OpenW1700k, branch `snapshot` at commit `a224501855`
+  (2026-11-25): the description of its patch
+  `745-net-pcs-airoha-extend-manual-rx-calib-to-E2-silicon.patch`.
 - `[ACK72]`: ACK72/openwrt-w1700k-builds at commit `2ca01b7`: `docs/offload-behavior.md`,
   `docs/network-steering.md`, the probe scripts under `package/w1700k-custom/root/etc/`, and the
   descriptions of `patches/w1700k/0004`, `0008` and `0015`.
@@ -275,6 +319,6 @@ Citation keys:
 - `[TEARDOWN]`: hungvu.tech, "Quantum Fiber W1700K teardown, board view, and UART pins",
   2024-10-01: the stock boot log, which reports the NPU's clock.
 - `[T<n>]`: post n of the OpenWrt forum thread "Quantum Fiber W1700k support", topic 222776,
-  read 2026-11-07.
+  read 2026-11-07 through post 4049 and 2026-11-25 through post 4084.
 - `[B<n>]`: post n of the OpenWrt forum thread "Gemtek W1700K Community Builds", topic 249319,
-  read 2026-11-07.
+  read 2026-11-07 through post 530 and 2026-11-25 through post 531.

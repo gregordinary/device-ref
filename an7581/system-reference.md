@@ -81,7 +81,23 @@ OpenWrt's 6.18 kernels fail to register the frequency driver. They log
 - **`SNAPSHOT`, Linux 6.18.64:** it logs neither. It logs
   `cpufreq: cpufreq_policy_online: ->get() failed` once per core, then
   `cpufreq-dt cpufreq-dt: failed register driver: -19`
-  [measured, 2026-12-04, 6.18.64][INSTALLLOG]. Its CPU clock was not measured.
+  [measured, 2026-12-04, 6.18.64][INSTALLLOG]. Its clock tree reports the `cpu` clock at
+  0 Hz [measured, 2026-12-04, 6.18.64][PROBE].
+
+No driver in the `SNAPSHOT` build programs the CPU PLL, so the cores keep the rate the boot
+chain set [inferred]. The community power-domain driver reads that rate from the PLL as it
+probes, before it changes anything [source][PMDOMAIN]. The `ubi2` build's copy logged
+1200 MHz on the same boot chain [measured, 2026-12-04, 6.18.55][INSTALLLOG]. The `SNAPSHOT`
+build therefore runs at 1200 MHz [inferred]. These registers hold the rate [source][PMDOMAIN]:
+
+| Register | Bits | Meaning |
+|---|---|---|
+| `0x1fa2_02b4` | 30 to 24 | The CPU PLL's integer multiplier |
+| `0x1fa2_02b8` | 6 to 4 | The post-divider: the PLL's output divides by 2 to this power |
+| `0x1efb_e7c0` | 10, 9 | The cores' clock source: 1 for the CPU PLL, 3 for PLL2 at 400 MHz |
+
+The CPU PLL runs at the multiplier times 50 MHz, halved once for each step of the
+post-divider [source][PMDOMAIN]. At 1200 MHz the multiplier is 24 and the post-divider 0.
 
 CoreMark scores 4074 at 1200 MHz, 3395 per GHz [reported][B487].
 
@@ -317,6 +333,10 @@ Citation keys:
   `patches/w1700k/0004-airoha-initialize-perstout-reset-value.patch`.
 - `[YMXS]`: ymxs/w1700k-openwrt at commit `fda97fb`, `BUG_REPORT.md`: the CPU table, the
   power-domain formula, three kernel panics and the thermal readings.
+- `[PMDOMAIN]`: commit `767a8f98942b`, "airoha: fix cpufreq and PM domain drivers for
+  AN7581" (2026-02-12). It sits in a fork in the openwrt/openwrt repository network, off the
+  main branch, and forum post [T1884] links it. Read: its `airoha-cpu-pmdomain` driver, with
+  the CPU PLL and clock-source registers its author took from the vendor BL31.
 - `[TEARDOWN]`: hungvu.tech, "Quantum Fiber W1700K teardown, board view, and UART pins",
   2024-10-01: a stock boot log.
 - `[T<n>]`: post n of the OpenWrt forum thread "Quantum Fiber W1700k support", topic 222776,
@@ -325,11 +345,13 @@ Citation keys:
   read 2026-11-07 through post 530 and 2026-11-25 through post 531.
 
 Captures from the W1700K reference unit, a HW2.1 unit, kept with its evidence outside this
-repository. Both were taken on 2026-12-04:
+repository. All were taken on 2026-12-04:
 
 - `[STOCKLOG]`: the console from power-on through the stock firmware's boot. At the vendor
   U-Boot's prompt it includes `md.l 0x1fb0005c 1`.
 - `[INSTALLLOG]`: the console of the first boots of the community `ubi2` and `SNAPSHOT`
   builds.
+- `[PROBE]`: sysfs, `/proc` and debugfs output from the running community `SNAPSHOT` build,
+  Linux 6.18.64, the clock tree among it.
 - `[DUMP]`: `nanddump` images of the stock partitions, read in the stock firmware's failsafe
   shell. The stock root filesystem's `/etc/init.d/anld` was read from them.

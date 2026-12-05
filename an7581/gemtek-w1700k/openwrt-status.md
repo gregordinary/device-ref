@@ -126,7 +126,7 @@ bundles, on Linux 6.18.55. The second was the `SNAPSHOT` build of 2026-11-25, on
 | `lan4` | Not tried | Not tried |
 | Wi-Fi | The three bands register as `radio0` to `radio2`. No client tried | The firmware loads |
 | NPU | Firmware 0.1111 loads | Firmware 0.1111 loads |
-| CPU frequency | No frequency driver: `cpufreq-dt` fails with `-19` (see [CPU](../system-reference.md#operating-points)) | No frequency driver. The CPU runs at 1200 MHz |
+| CPU frequency | No frequency driver: `cpufreq-dt` fails with `-19`. The cores keep the boot chain's 1200 MHz [inferred] (see [CPU](../system-reference.md#operating-points)) | No frequency driver. The CPU runs at 1200 MHz |
 | Fan and hardware monitor | Works, on the vendor fan curve | Not tried |
 
 ## Sources

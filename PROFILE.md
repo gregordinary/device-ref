@@ -80,6 +80,8 @@ Claims that are true only inside a boundary:
   text says otherwise. Until a reference unit is measured, those documents carry `[source]`,
   `[consensus]` and `[reported]` claims only. A boot log or command output that a community
   poster took on their own unit is `[reported]`, or `[consensus]` when several agree.
+- An RTL930x measurement comes from one board, the Hasivo S600WP-5XGT-1S+, under its stock
+  firmware with the case closed. A claim about another Hasivo board names that board.
 
 ## Surfaces that repeat one claim
 
@@ -115,6 +117,8 @@ to it.
 | The MT7996 identity, host interface, processors, firmware, eFuse hazard, EEPROM and A-dies | `mt7996/wifi-reference.md` |
 | The EFR32MG21 identity, memory, radio, security, Gecko bootloader, host protocols and coexistence | `efr32mg21/radio-reference.md` |
 | The W1700K's EFR32MG21 wiring, factory firmware and radio environment | `an7581/gemtek-w1700k/hardware-reference.md` |
+| The S600WP-5XGT-1S+ identity, parts, ports, PoE, console, memory and OpenWrt's related Hasivo trees | `rtl930x/hasivo-s600wp-5xgt-1s-plus/hardware-reference.md` |
+| The S600WP-5XGT-1S+ stock firmware, the Hasivo vendor U-Boot reports, the flash layout, the factory data, the network surface and the CLI | `rtl930x/hasivo-s600wp-5xgt-1s-plus/stock-firmware.md` |
 
 ## Publishing constraints
 
@@ -154,7 +158,10 @@ hostapd, wpad, devmem, ethtool, mdio, rtl8261n, rtl8261ce, rtl8261be, nct7802, e
 efr32mg21, ag3352q, ttys0, ttys1, ttys2, uart1, uart5, hsuart, hsuart3, pcie0, pcie1, pcie2,
 i2c0, i2c1, w1700k, w1700k2, w1701k, xr1710g, gemtek, wan, lan2, lan3, lan4, bgapi, ezsp,
 ash, spinel, cpc, cpcd, otbr-agent, ot-ctl, gbl, swd, swo, pti, rtsl, hfxo, ctune, nvm3,
-ser2net, btattach, zigbee2mqtt, j10, mgm210p.*
+ser2net, btattach, zigbee2mqtt, j10, mgm210p, rtl930x, rtl9300, rtl9302, rtl9303, hasivo,
+horaco, onti, s600wp, s600w, s1100w, s1100wp, f1100w, f1100wp, f5800w, hs104, stc8, jffs,
+jffs2, mtd6, mtdblock6, oeminfo, zebos, imi, nsm, mstpd, lacpd, snmpd, sshd, lighttpd, sntp,
+snmp, ztp, mqtt, tftp, telnet, gbk, ge1, xe1, sfp, mstp.*
 
 <!-- prose-lint: on -->
 

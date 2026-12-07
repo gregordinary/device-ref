@@ -1,7 +1,8 @@
 # device-ref
 
 Hardware reference for a set of SoCs, board families, boards and discrete chips. The SoCs are
-Rockchip's RK3288, RK3576 and RK3588 and the Airoha AN7581. The discrete chips are the
+Rockchip's RK3288, RK3576 and RK3588, the Airoha AN7581 and Realtek's RTL930x switch SoCs.
+The discrete chips are the
 MediaTek MT7996 Wi-Fi chip and the Silicon Labs EFR32MG21 radio.
 
 ## Layout
@@ -70,6 +71,13 @@ The tree is ordered by SoC > Family > Board, with a folder of its own for each d
 | [`an7581/gemtek-w1700k/boot-and-flash.md`](an7581/gemtek-w1700k/boot-and-flash.md) | The vendor U-Boot, the vendor bad-block area, the stock and OpenWrt flash layouts, the chainloader and the installer |
 | [`an7581/gemtek-w1700k/openwrt-status.md`](an7581/gemtek-w1700k/openwrt-status.md) | What OpenWrt drives on the W1700K, per subsystem |
 | [`an7581/gemtek-w1700k/corrections-and-gotchas.md`](an7581/gemtek-w1700k/corrections-and-gotchas.md) | Misreported W1700K claims, and board traps |
+
+### RTL930x
+
+| Document | Subject |
+|---|---|
+| [`rtl930x/hasivo-s600wp-5xgt-1s-plus/hardware-reference.md`](rtl930x/hasivo-s600wp-5xgt-1s-plus/hardware-reference.md) | The Hasivo S600WP-5XGT-1S+: identity, parts, ports, PoE, console, memory and OpenWrt's related trees |
+| [`rtl930x/hasivo-s600wp-5xgt-1s-plus/stock-firmware.md`](rtl930x/hasivo-s600wp-5xgt-1s-plus/stock-firmware.md) | The S600WP-5XGT-1S+ stock firmware: the vendor U-Boot, the flash layout, the factory data, the network surface and the CLI |
 
 ### MT7996
 

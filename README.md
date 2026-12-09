@@ -96,3 +96,8 @@ The tree is ordered by SoC > Family > Board, with a folder of its own for each d
 Every claim carries its grade: `[measured]`, `[source]`, `[consensus]`, `[reported]`,
 `[inferred]` or `[expected]`. `PROFILE.md` defines each one. A named source is cited by
 an uppercase key, which the document defines in its closing **Sources** section.
+
+## License
+
+The documents in this repository are licensed under the Creative Commons Attribution 4.0
+International license (CC BY 4.0). `LICENSE` holds its full text.

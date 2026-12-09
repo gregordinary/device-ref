@@ -81,7 +81,8 @@ Claims that are true only inside a boundary:
   `[consensus]` and `[reported]` claims only. A boot log or command output that a community
   poster took on their own unit is `[reported]`, or `[consensus]` when several agree.
 - An RTL930x measurement comes from one board, the Hasivo S600WP-5XGT-1S+, under its stock
-  firmware with the case closed. A claim about another Hasivo board names that board.
+  firmware. Its parts are read from photographs of its open case. A claim about another
+  Hasivo board names that board.
 
 ## Surfaces that repeat one claim
 
@@ -117,7 +118,7 @@ to it.
 | The MT7996 identity, host interface, processors, firmware, eFuse hazard, EEPROM and A-dies | `mt7996/wifi-reference.md` |
 | The EFR32MG21 identity, memory, radio, security, Gecko bootloader, host protocols and coexistence | `efr32mg21/radio-reference.md` |
 | The W1700K's EFR32MG21 wiring, factory firmware and radio environment | `an7581/gemtek-w1700k/hardware-reference.md` |
-| The S600WP-5XGT-1S+ identity, parts, ports, PoE, console, memory, the flash's address window and OpenWrt's related Hasivo trees | `rtl930x/hasivo-s600wp-5xgt-1s-plus/hardware-reference.md` |
+| The S600WP-5XGT-1S+ identity, parts, headers and switches, ports, PoE, console, memory, the flash's address window and OpenWrt's related Hasivo trees | `rtl930x/hasivo-s600wp-5xgt-1s-plus/hardware-reference.md` |
 | The S600WP-5XGT-1S+ stock firmware, its vendor U-Boot and environment, the boot sequence, the flash layout, the factory data, the network surface and the CLI | `rtl930x/hasivo-s600wp-5xgt-1s-plus/stock-firmware.md` |
 
 ## Publishing constraints

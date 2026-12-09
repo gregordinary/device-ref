@@ -6,10 +6,11 @@ and limits. It is compiled from one reference unit, two published reviews, the c
 forum reports and OpenWrt's trees for related Hasivo boards. It is not a manufacturer
 publication.
 
-The reference unit was measured under its stock firmware 7.5.5, with the case closed: over the
-network on 2026-12-06, and at its console on 2026-12-09. "The reference unit" below means that
-unit. Its results are `[measured]`. Every other claim is `[source]`, `[consensus]`, `[reported]`
-or `[inferred]`. A claim about another Hasivo board names that board. Related documents:
+The reference unit was measured under its stock firmware 7.5.5: over the network on 2026-12-06,
+and at its console on 2026-12-09. Its boards were photographed with the case open on
+2026-12-09, the PoE board on and off. "The reference unit" below means that unit. Its results
+are `[measured]`. Every other claim is `[source]`, `[consensus]`, `[reported]` or `[inferred]`.
+A claim about another Hasivo board names that board. Related documents:
 
 - [Stock firmware](stock-firmware.md): the vendor U-Boot, the boot sequence, the flash layout,
   the stock software, its network surface and its CLI
@@ -20,16 +21,17 @@ or `[inferred]`. A claim about another Hasivo board names that board. Related do
 |---|---|
 | Product | Hasivo S600WP-5XGT-1S+, hardware version 1.0 |
 | Class | Six-port 10G managed switch, four ports with PoE |
+| Boards | Main board `S600WP-5XGT-1S+ V1.01`, PoE board `HS-4Port-2021 V1.01` and a power supply board |
 | SoC | Realtek RTL9303 |
-| System memory | 256 MiB |
-| Storage | 32 MiB SPI NOR flash |
+| System memory | 256 MiB DDR3 |
+| Storage | 32 MiB SPI NOR flash, Macronix MX25L25645G |
 | Ethernet | Five 10GBASE-T copper ports and one SFP+ cage |
-| PoE | One 802.3bt port and three 802.3at ports |
+| PoE | One 802.3bt port and three 802.3at ports, under a Hasivo HS104 controller |
 | Console | RJ45, 38400 8N1 |
 | Power | Internal supply, 210 W |
 
-Sources: [measured][CLI][WEB][BOOT] for the memory, storage, ports, PoE classes and console
-rate. The sections below cite the rest.
+Sources: [measured][CLI][WEB][BOOT][PHOTO] for the boards, memory, storage, ports, PoE and
+console. The sections below cite the rest.
 
 ## Identity
 
@@ -45,6 +47,9 @@ The web interface reports the SNMP object ID `1.3.6.1.4.1.12284.103` [measured][
 U-Boot's environment names the board model `RTL9303_5x8261BE_2XGE_ZHIHUI` [measured,
 2026-12-09][UBOOT].
 
+The reference unit's main board is silkscreened `hasivo` and `S600WP-5XGT-1S+ V1.01`. Its PoE
+board is silkscreened `HS-4Port-2021 V1.01` [measured, 2026-12-09][PHOTO].
+
 ServeTheHome found the S600W's main board silkscreened `S600WP-5XGT-1S+`. The review states
 that the PoE and non-PoE versions share that board [reported][STHW][STHP]. The reviewed
 S600WP-5XGT-1SX-SE has this board's six ports and the same PoE split [reported][STHP].
@@ -55,13 +60,19 @@ The factory data carries a serial-number field, empty on the reference unit [mea
 
 | Part | What is known |
 |---|---|
-| SoC | RTL9303 [inferred]. U-Boot's board model names it [measured][UBOOT], and so does ServeTheHome [reported][STHP][STHW]. U-Boot's banner names the family, `Board: RTL9300` [measured][BOOT] |
+| SoC | RTL9303 [inferred]. U-Boot's board model names it [measured][UBOOT], and so does ServeTheHome [reported][STHP][STHW]. U-Boot's banner names the family, `Board: RTL9300` [measured][BOOT]. The SoC sits under a heatsink held by two push pins, and its marking is not read [measured][PHOTO] |
 | Clocks | CPU 800 MHz, LX bus 175 MHz and DDR 600 MHz, as U-Boot reports them [measured][BOOT] |
-| 10GBASE-T PHYs | Five RTL8261BE [inferred], from U-Boot's board model [measured][UBOOT]. They sit under heatsinks [reported][STHW] |
-| PoE | A daughterboard above the main board carries the four PoE ports [reported][STHP]. The controller is not identified |
-| Power supply | Internal, 210 W, with 180 W for PoE by Hasivo's figure [reported][STHP] |
-| Memory | 256 MiB. U-Boot reports `256 MB` [measured][BOOT] |
-| Flash | 32 MiB SPI NOR, JEDEC ID `C2 20 19` [measured][BOOT]. The ID is Macronix's, for a 256 Mbit part [inferred] |
+| Memory | 256 MiB of DDR3 in one chip. U-Boot reports `256 MB` [measured][BOOT]. The chip's visible marking, `B2G16` and `46F BCK0`, matches Samsung's K4B2G1646F-BCK0, a 2 Gbit ×16 DDR3 part [inferred][PHOTO] |
+| Flash | U10, a Macronix MX25L25645GM2I-08G: a 256 Mbit SPI NOR in a 200-mil SOP-8 [measured][PHOTO]. It answers JEDEC ID `C2 20 19` [measured][BOOT] |
+| 10GBASE-T PHYs | Five, each under its own heatsink beside its own oscillator, `OSC1` to `OSC5` [measured][PHOTO]. Five RTL8261BE [inferred], from U-Boot's board model [measured][UBOOT] |
+| 10G transformers | Hasivo `HS2406XT` at T4, T6, T8 and T10, and `HS2409XT` at T2 [measured][PHOTO]. Which port each serves is not traced |
+| PoE board | `HS-4Port-2021 V1.01`, above the main board. It carries the PoE controller, four DPAK MOSFETs and 0.25 Ω sense resistors [measured][PHOTO] |
+| PoE controller | Hasivo HS104PTI, a TSSOP-28 on the PoE board [measured][PHOTO] |
+| LED microcontroller | U23, an STC8G1K08 in SOP-16 [measured][PHOTO] |
+| Software-protection chip | U19, an SDMC DM2016N in SOP-8 [measured][PHOTO]. The DM2016 holds a 128-bit secret key and 1024 bits of EEPROM, behind an I2C interface [source][DM2016] |
+| Console transceiver | U8, a 3PEAK `3232E` RS-232 transceiver in SOP-16, beside the console jack [measured][PHOTO] |
+| Power supply | A separate board, for AC 100-245 V at 50/60 Hz, behind a T3.15 A fuse. Its transformer is labeled `HS52180 V1` [measured][PHOTO]. Hasivo quotes 210 W, with 180 W for PoE [reported][STHP]. The supply's output voltage is not measured |
+| Cooling | Two two-wire fans at the rear, on the main board's fan headers [measured][PHOTO] |
 
 The PoE version leaves the main board's DC input unpopulated [reported][STHP].
 
@@ -74,12 +85,29 @@ parts [measured, 2026-12-09][BOOT]:
 
 | Module | Part, by the module's name [inferred] |
 |---|---|
-| `i2c-poe.ko` | The PoE controller, on I2C |
+| `i2c-poe.ko` | The HS104PTI PoE controller, on I2C |
 | `i2c-rtc.ko` | A real-time clock, on I2C |
 | `i2c-ddm.ko` | The SFP+ module's digital diagnostics, on I2C |
-| `i2c-encyt.ko` | A device on I2C that the name does not identify |
-| `gpio-atsha.ko` | An Atmel ATSHA authentication chip, on GPIO lines |
-| `system_gpio.ko`, `reset.ko` | The board's GPIOs and a reset input |
+| `i2c-encyt.ko` | The DM2016 software-protection chip, U19, on I2C |
+| `gpio-atsha.ko` | An Atmel ATSHA authentication chip, on GPIO lines. None is identified in the photographs [measured][PHOTO] |
+| `system_gpio.ko`, `reset.ko` | The board's GPIOs, and the reset button SW2 |
+
+## Headers and switches
+
+| Designator | What it is |
+|---|---|
+| `PJ1` | The RJ45 console jack, at the corner of the board |
+| `SW2` | The reset button, behind a pinhole in the front panel between the console jack and the first Ethernet port |
+| `SW1` | An unpopulated switch footprint beside the console jack |
+| `J1`, `J9` | Unpopulated 4-pin headers beside the SoC and U19 |
+| `J8` | An unpopulated 4-pin header at the board's edge, beside U23. Top-layer traces run from it toward U23 |
+| `J6` and a 2×5 socket | The sockets the PoE board plugs into. `J6` is 2×8 |
+| `J7` | The post the PoE board's corner screws onto |
+| `FAN2` | One of the fan headers |
+
+Sources: [measured, 2026-12-09][PHOTO]. The signals on `J1`, `J8` and `J9` are not measured.
+An STC8 loads its firmware over a UART, so `J8` is likely U23's programming port [inferred].
+The function of the reset button under the stock firmware is not measured.
 
 ## Ports
 
@@ -118,7 +146,7 @@ clock is 172235200 Hz [inferred].
 Hasivo's RJ45 console ports carry RS-232 levels through a 3232-type transceiver, wired with
 the Cisco pinout [consensus][H179][H180][H609][H616]. On the reference unit, an RS-232 console
 cable with the Cisco pinout works in both directions [measured, 2026-12-09][BOOT]. Its
-transceiver is not identified, and the same design is [inferred].
+transceiver is U8, a 3PEAK `3232E`, beside the console jack `PJ1` [measured, 2026-12-09][PHOTO].
 
 > [!CAUTION]
 > **Use an RS-232 console cable with the Cisco pinout, never a 3.3 V TTL adapter.** RS-232
@@ -168,8 +196,9 @@ following [source][OWDTS]:
 - A JEDEC SPI NOR flash
 - The console at 38400 baud
 
-This board's flash and console rate match the tree [measured, 2026-12-09][BOOT]. The tree's
-HS104 and STC8 are not confirmed on this board.
+This board's flash and console rate match the tree [measured, 2026-12-09][BOOT]. It carries
+the tree's two Hasivo parts: the HS104 on its PoE board, and an STC8G1K08 as U23 [measured,
+2026-12-09][PHOTO]. Its buses and GPIOs are not compared with the tree's.
 
 The S600WP-5GT-2S+ tree lays out a 32 MiB SPI NOR, the size of this board's flash
 [source][OWDTS]. Its boundaries are those of this board's U-Boot partitions [measured,
@@ -207,6 +236,8 @@ Citation keys:
   three pages.
 - `[H<n>]`: post n of the OpenWrt forum thread "Hasivo switches", topic 151758, read
   2026-12-06 to its last page.
+- `[DM2016]`: SDMC, DM2016 datasheet, version 2.2, September 2008, read from a copy
+  published on Scribd.
 
 Captures from the reference unit, kept with its evidence outside this repository. All were
 taken under stock firmware 7.5.5. These were taken over the network on 2026-12-06:
@@ -227,3 +258,6 @@ These were taken at the console on 2026-12-09:
 - `[DUMP]`: flash read at the U-Boot prompt with `md.b`, each 64 KiB checked against U-Boot's
   own `crc32`. It carries `BDINFO` and `SYSINFO` whole and the first 128 KiB of `LOADER`, with
   the console output of the reads.
+- `[PHOTO]`: ten photographs of the open case. They show the three boards and close-ups of
+  the chip markings and headers. They also show the main board with the PoE board removed,
+  and the reset button.

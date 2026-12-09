@@ -76,8 +76,8 @@ The tree is ordered by SoC > Family > Board, with a folder of its own for each d
 
 | Document | Subject |
 |---|---|
-| [`rtl930x/hasivo-s600wp-5xgt-1s-plus/hardware-reference.md`](rtl930x/hasivo-s600wp-5xgt-1s-plus/hardware-reference.md) | The Hasivo S600WP-5XGT-1S+: identity, parts, ports, PoE, console, memory and OpenWrt's related trees |
-| [`rtl930x/hasivo-s600wp-5xgt-1s-plus/stock-firmware.md`](rtl930x/hasivo-s600wp-5xgt-1s-plus/stock-firmware.md) | The S600WP-5XGT-1S+ stock firmware: the vendor U-Boot, the flash layout, the factory data, the network surface and the CLI |
+| [`rtl930x/hasivo-s600wp-5xgt-1s-plus/hardware-reference.md`](rtl930x/hasivo-s600wp-5xgt-1s-plus/hardware-reference.md) | The Hasivo S600WP-5XGT-1S+: identity, parts, ports, PoE, console, memory, the flash's address window and OpenWrt's related trees |
+| [`rtl930x/hasivo-s600wp-5xgt-1s-plus/stock-firmware.md`](rtl930x/hasivo-s600wp-5xgt-1s-plus/stock-firmware.md) | The S600WP-5XGT-1S+ stock firmware: the vendor U-Boot and its environment, the boot sequence, the flash layout, the factory data, the network surface and the CLI |
 
 ### MT7996
 

@@ -117,8 +117,8 @@ to it.
 | The MT7996 identity, host interface, processors, firmware, eFuse hazard, EEPROM and A-dies | `mt7996/wifi-reference.md` |
 | The EFR32MG21 identity, memory, radio, security, Gecko bootloader, host protocols and coexistence | `efr32mg21/radio-reference.md` |
 | The W1700K's EFR32MG21 wiring, factory firmware and radio environment | `an7581/gemtek-w1700k/hardware-reference.md` |
-| The S600WP-5XGT-1S+ identity, parts, ports, PoE, console, memory and OpenWrt's related Hasivo trees | `rtl930x/hasivo-s600wp-5xgt-1s-plus/hardware-reference.md` |
-| The S600WP-5XGT-1S+ stock firmware, the Hasivo vendor U-Boot reports, the flash layout, the factory data, the network surface and the CLI | `rtl930x/hasivo-s600wp-5xgt-1s-plus/stock-firmware.md` |
+| The S600WP-5XGT-1S+ identity, parts, ports, PoE, console, memory, the flash's address window and OpenWrt's related Hasivo trees | `rtl930x/hasivo-s600wp-5xgt-1s-plus/hardware-reference.md` |
+| The S600WP-5XGT-1S+ stock firmware, its vendor U-Boot and environment, the boot sequence, the flash layout, the factory data, the network surface and the CLI | `rtl930x/hasivo-s600wp-5xgt-1s-plus/stock-firmware.md` |
 
 ## Publishing constraints
 

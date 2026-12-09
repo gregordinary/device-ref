@@ -6,13 +6,13 @@ and limits. It is compiled from one reference unit, two published reviews, the c
 forum reports and OpenWrt's trees for related Hasivo boards. It is not a manufacturer
 publication.
 
-The reference unit was measured on 2026-12-06 under its stock firmware 7.5.5, with the case
-closed. "The reference unit" below means that unit. Its results are `[measured]`. Every other
-claim is `[source]`, `[consensus]`, `[reported]` or `[inferred]`. A claim about another
-Hasivo board names that board. Related documents:
+The reference unit was measured under its stock firmware 7.5.5, with the case closed: over the
+network on 2026-12-06, and at its console on 2026-12-09. "The reference unit" below means that
+unit. Its results are `[measured]`. Every other claim is `[source]`, `[consensus]`, `[reported]`
+or `[inferred]`. A claim about another Hasivo board names that board. Related documents:
 
-- [Stock firmware](stock-firmware.md): the vendor U-Boot, the flash layout, the stock
-  software, its network surface and its CLI
+- [Stock firmware](stock-firmware.md): the vendor U-Boot, the boot sequence, the flash layout,
+  the stock software, its network surface and its CLI
 
 ## Overview
 
@@ -20,16 +20,16 @@ Hasivo board names that board. Related documents:
 |---|---|
 | Product | Hasivo S600WP-5XGT-1S+, hardware version 1.0 |
 | Class | Six-port 10G managed switch, four ports with PoE |
-| SoC | Realtek RTL930x family. A review names the RTL9303 |
+| SoC | Realtek RTL9303 |
 | System memory | 256 MiB |
-| Storage | 32 MiB flash |
+| Storage | 32 MiB SPI NOR flash |
 | Ethernet | Five 10GBASE-T copper ports and one SFP+ cage |
 | PoE | One 802.3bt port and three 802.3at ports |
 | Console | RJ45, 38400 8N1 |
 | Power | Internal supply, 210 W |
 
-Sources: [measured][CLI][WEB] for the memory, storage, ports, PoE classes and console rate.
-The sections below cite the rest.
+Sources: [measured][CLI][WEB][BOOT] for the memory, storage, ports, PoE classes and console
+rate. The sections below cite the rest.
 
 ## Identity
 
@@ -42,6 +42,9 @@ reports itself as the "Layer 2 Switch" firmware, and the factory data marks the 
 switch [measured][CLI]. The front panel's "L3" and the firmware's layer 2 name disagree.
 The web interface reports the SNMP object ID `1.3.6.1.4.1.12284.103` [measured][WEB].
 
+U-Boot's environment names the board model `RTL9303_5x8261BE_2XGE_ZHIHUI` [measured,
+2026-12-09][UBOOT].
+
 ServeTheHome found the S600W's main board silkscreened `S600WP-5XGT-1S+`. The review states
 that the PoE and non-PoE versions share that board [reported][STHW][STHP]. The reviewed
 S600WP-5XGT-1SX-SE has this board's six ports and the same PoE split [reported][STHP].
@@ -52,14 +55,31 @@ The factory data carries a serial-number field, empty on the reference unit [mea
 
 | Part | What is known |
 |---|---|
-| SoC | RTL930x family: the U-Boot file name and the kernel's build tag carry `9300` [measured][CLI]. ServeTheHome names the RTL9303 [reported][STHP][STHW] |
-| 10GBASE-T PHYs | Five, under heatsinks. No part number is published [reported][STHW] |
+| SoC | RTL9303 [inferred]. U-Boot's board model names it [measured][UBOOT], and so does ServeTheHome [reported][STHP][STHW]. U-Boot's banner names the family, `Board: RTL9300` [measured][BOOT] |
+| Clocks | CPU 800 MHz, LX bus 175 MHz and DDR 600 MHz, as U-Boot reports them [measured][BOOT] |
+| 10GBASE-T PHYs | Five RTL8261BE [inferred], from U-Boot's board model [measured][UBOOT]. They sit under heatsinks [reported][STHW] |
 | PoE | A daughterboard above the main board carries the four PoE ports [reported][STHP]. The controller is not identified |
 | Power supply | Internal, 210 W, with 180 W for PoE by Hasivo's figure [reported][STHP] |
-| Memory | 256 MiB [inferred]. The kernel reports 255416 KiB [measured][CLI] |
-| Flash | 32 MiB [measured][CLI]. The part is not identified |
+| Memory | 256 MiB. U-Boot reports `256 MB` [measured][BOOT] |
+| Flash | 32 MiB SPI NOR, JEDEC ID `C2 20 19` [measured][BOOT]. The ID is Macronix's, for a 256 Mbit part [inferred] |
 
 The PoE version leaves the main board's DC input unpopulated [reported][STHP].
+
+The RTL8261BE shares its PHY ID with the RTL8261N [reported].
+[PHY IDs do not tell the RTL8261N from the RTL8261BE](../../an7581/gemtek-w1700k/corrections-and-gotchas.md#phy-ids-do-not-tell-the-rtl8261n-from-the-rtl8261be)
+gives the register that tells them apart.
+
+The stock firmware's application archive carries kernel modules whose names point at further
+parts [measured, 2026-12-09][BOOT]:
+
+| Module | Part, by the module's name [inferred] |
+|---|---|
+| `i2c-poe.ko` | The PoE controller, on I2C |
+| `i2c-rtc.ko` | A real-time clock, on I2C |
+| `i2c-ddm.ko` | The SFP+ module's digital diagnostics, on I2C |
+| `i2c-encyt.ko` | A device on I2C that the name does not identify |
+| `gpio-atsha.ko` | An Atmel ATSHA authentication chip, on GPIO lines |
+| `system_gpio.ko`, `reset.ko` | The board's GPIOs and a reset input |
 
 ## Ports
 
@@ -86,30 +106,42 @@ quotes for the supply [reported][STHP]. The configuration command `perpetual poe
 
 ## Console
 
-The console is an RJ45 jack on the front panel. The stock firmware's serial settings read
-38400 baud, 8 data bits, no parity, 1 stop bit and no flow control [measured][WEB]. OpenWrt's
+The console is an RJ45 jack on the front panel. It carries U-Boot and the stock kernel at
+38400 baud, 8 data bits, no parity and 1 stop bit [measured, 2026-12-09][BOOT]. The stock
+firmware's serial settings read the same, with no flow control [measured][WEB]. OpenWrt's
 trees for related Hasivo boards set the same rate [source][OWDTS].
 
+The stock kernel drives the console as `ttyS0`, a 16550A with a `base_baud` of 10764700
+[measured, 2026-12-09][BOOT]. The 8250 driver's `base_baud` is the UART clock over 16, so the
+clock is 172235200 Hz [inferred].
+
 Hasivo's RJ45 console ports carry RS-232 levels through a 3232-type transceiver, wired with
-the Cisco pinout [consensus][H179][H180][H609][H616]. The reference unit's port was not
-measured. The same design is [inferred].
+the Cisco pinout [consensus][H179][H180][H609][H616]. On the reference unit, an RS-232 console
+cable with the Cisco pinout works in both directions [measured, 2026-12-09][BOOT]. Its
+transceiver is not identified, and the same design is [inferred].
 
 > [!CAUTION]
 > **Use an RS-232 console cable with the Cisco pinout, never a 3.3 V TTL adapter.** RS-232
 > levels exceed what a TTL adapter's input accepts [consensus][H181][H616].
 
-The CLI lists a console session, `vty[0] connected from Console`, with no cable attached
-[measured][CLI].
+Closing and reopening the console port on the host leaves the board at its U-Boot prompt
+[measured, 2026-12-09][DUMP]. The CLI lists a console session, `vty[0] connected from Console`,
+with no cable attached [measured][CLI].
 
 ## Memory and storage
 
-The kernel reports 255416 KiB of memory [measured][CLI], which is 256 MiB of DRAM less the
-kernel's reservations [inferred]. OpenWrt's S600WP-5GT-2S+ tree declares 256 MiB, at `0x0`
-[source][OWDTS]. Its S1100W-8XGT-SE trees declare 512 MiB, as 256 MiB at `0x0` and 256 MiB of
-high memory at `0x20000000` [source][OWDTS]. Its F1100W-4SX-4XGT trees come in a `-512mb`
-variant [source][OWDTS], so memory size can differ within one model [inferred].
+U-Boot reports 256 MiB of DRAM [measured, 2026-12-09][BOOT]. The kernel reports 255416 KiB
+[measured][CLI], which is that less the kernel's reservations [inferred]. OpenWrt's
+S600WP-5GT-2S+ tree declares 256 MiB, at `0x0` [source][OWDTS]. Its S1100W-8XGT-SE trees
+declare 512 MiB, as 256 MiB at `0x0` and 256 MiB of high memory at `0x20000000`
+[source][OWDTS]. Its F1100W-4SX-4XGT trees come in a `-512mb` variant [source][OWDTS], so
+memory size can differ within one model [inferred].
 
-The stock firmware reports 32 MiB of flash [measured][CLI]. Its partitions are in
+The flash is a 32 MiB SPI NOR [measured, 2026-12-09][BOOT]. The stock kernel maps it at
+`0xb4000000`, and U-Boot's partition table addresses it from `0xb4000000` to `0xb5ffffff`
+[measured, 2026-12-09][BOOT][UBOOT]. U-Boot's `md` reads the flash at those addresses
+[measured, 2026-12-09][DUMP]. `0xb4000000` is a MIPS KSEG1 address, so the window starts at
+physical address `0x14000000` [inferred]. The partitions are in
 [the stock firmware's flash layout](stock-firmware.md#flash-layout).
 
 ## OpenWrt
@@ -136,23 +168,28 @@ following [source][OWDTS]:
 - A JEDEC SPI NOR flash
 - The console at 38400 baud
 
-Whether this board carries the same parts is not measured.
+This board's flash and console rate match the tree [measured, 2026-12-09][BOOT]. The tree's
+HS104 and STC8 are not confirmed on this board.
 
-The S600WP-5GT-2S+ tree lays out a 32 MiB SPI NOR, the size this board reports
-[source][OWDTS]:
+The S600WP-5GT-2S+ tree lays out a 32 MiB SPI NOR, the size of this board's flash
+[source][OWDTS]. Its boundaries are those of this board's U-Boot partitions [measured,
+2026-12-09][UBOOT]:
 
-| Partition | Offset | Size |
-|---|---|---|
-| `u-boot` | `0x0` | `0xe0000` |
-| `u-boot-env` | `0xe0000` | `0x10000` |
-| `u-boot-env2` | `0xf0000` | `0x10000` |
-| `jffs` | `0x100000` | `0x100000` |
-| `jffs2` | `0x200000` | `0x100000` |
-| `firmware` | `0x300000` | `0x1d00000` |
+| Partition | Offset | Size | This board's U-Boot partition |
+|---|---|---|---|
+| `u-boot` | `0x0` | `0xe0000` | `LOADER` |
+| `u-boot-env` | `0xe0000` | `0x10000` | `BDINFO` |
+| `u-boot-env2` | `0xf0000` | `0x10000` | `SYSINFO` |
+| `jffs` | `0x100000` | `0x100000` | `JFFS2_CFG` |
+| `jffs2` | `0x200000` | `0x100000` | `JFFS2_LOG` |
+| `firmware` | `0x300000` | `0x1d00000` | `RUNTIME1` and `RUNTIME2` |
+
+The tree names the region at `0xf0000` `u-boot-env2`. On this board that region holds no U-Boot
+environment [measured, 2026-12-09][DUMP] (see
+[what the partitions hold](stock-firmware.md#what-the-partitions-hold)).
 
 The S1100W-8XGT-SE trees share the first five partitions. Their flash is 16 MiB, with a
-12 MiB `firmware` and a 1 MiB `oeminfo` at `0xf00000` [source][OWDTS]. The 1 MiB this board's
-stock firmware calls U-Boot spans the first three partitions above [inferred].
+12 MiB `firmware` and a 1 MiB `oeminfo` at `0xf00000` [source][OWDTS].
 
 Forum reports through August 2026 describe PoE control under OpenWrt as partial, and as
 varying by board [reported][H578][H602][H619].
@@ -172,7 +209,7 @@ Citation keys:
   2026-12-06 to its last page.
 
 Captures from the reference unit, kept with its evidence outside this repository. All were
-taken on 2026-12-06, under stock firmware 7.5.5:
+taken under stock firmware 7.5.5. These were taken over the network on 2026-12-06:
 
 - `[CLI]`: SSH and Telnet sessions with the stock CLI. They carry a full `show tech-support`,
   `show version`, `show mqtt`, `show sntp` and `show privilege`. They also carry the command
@@ -180,3 +217,13 @@ taken on 2026-12-06, under stock firmware 7.5.5:
   `download`, `upload` and `copy`.
 - `[WEB]`: the web interface's frameset, its System menu, and its System Information and
   Serial Information pages.
+
+These were taken at the console on 2026-12-09:
+
+- `[BOOT]`: three boots, each from power-on to the login prompt. They also carry the console
+  CLI's login, `enable`, `show version` and refused shell commands.
+- `[UBOOT]`: a session at the U-Boot prompt. It carries `help`, `help rtk`, `printenv`,
+  `version`, `flinfo`, `flshow` and `printsys`, and the commands U-Boot refused.
+- `[DUMP]`: flash read at the U-Boot prompt with `md.b`, each 64 KiB checked against U-Boot's
+  own `crc32`. It carries `BDINFO` and `SYSINFO` whole and the first 128 KiB of `LOADER`, with
+  the console output of the reads.

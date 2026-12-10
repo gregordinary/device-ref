@@ -43,6 +43,7 @@ community builds, not the official snapshot, so they sit in their own section,
 | Subsystem | Status on the official snapshot | Evidence | Reference |
 |---|---|---|---|
 | Boot, console, sysupgrade | Works | [consensus][T4046][T4037], 2026-11 | [Boot chain](boot-and-flash.md) |
+| KASLR | On from 2026-11-04 with a chainloader of that date or later. Sysupgrade keeps the old chainloader, and the kernel then runs without KASLR | [source][KASLRPR], [reported][T4125][T4131], 2026-12 | [KASLR](boot-and-flash.md#kaslr) |
 | NAND and UBI | Works on the W25N04KV. The W25N04LV is not supported (see [builds](#builds)). Linux leaves the vendor bad-block area alone | [source][DTS][LVPR] | [Bad-block area](boot-and-flash.md#the-vendor-bad-block-area) |
 | `wan`, 10G, HW1.x | Works | [consensus][T3453][T4046], 2026-11 | [Ethernet](hardware-reference.md#ethernet) |
 | `lan2`, 10G, HW1.x | Fails to link at some boots on some units | [reported][T3879][T3883], 2026-08 | [PLL band search](../network-reference.md#erratum-1-the-10g-link-does-not-come-up) |
@@ -57,16 +58,16 @@ community builds, not the official snapshot, so they sit in their own section,
 | Wi-Fi 2.4 and 5 GHz | Works | [consensus][T3630][T3649][T3868] | [MT7996](../../mt7996/wifi-reference.md) |
 | Wi-Fi 6 GHz, 320 MHz | Works. The access point does not start with country `US` | [consensus][T3813][B216] for 320 MHz, [consensus][T2684][B426][B527] for `US`, 2026-10 | [Regulatory](../../mt7996/wifi-reference.md#regulatory-and-transmit-power) |
 | Wi-Fi 7 multi-link (MLO) | Unstable: firmware timeouts and crashes after hours | [consensus][T3873][T3913][B424], 2026-09 | |
-| Wi-Fi transmit power control | Ignored: the radios transmit at the table maximum | [consensus][T3597][T3620][T3622], 2026-06 | [Regulatory](../../mt7996/wifi-reference.md#regulatory-and-transmit-power) |
+| Wi-Fi transmit power control | Ignored as of 2026-06: the radios transmitted at the table maximum. The driver applies the power table from 2026-10-08, and no W1700K result with it is reported. The wireless scripts apply each band's power to all three bands | [consensus][T3597][T3620][T3622], 2026-06. [source][MT76PWR][WSCRIPTS], 2026-12 | [Regulatory](../../mt7996/wifi-reference.md#regulatory-and-transmit-power) |
 | Two bands carrying traffic in the same direction | Throughput falls to a fraction of one band's | [reported][B463], 2026-09 | |
 | A power-saving client that drops off | All bands stall for about a minute | [reported][B198], 2026-06 | |
 | CPU frequency scaling | Not supported: the driver fails to register, and the CPU runs at 1200 MHz | [consensus][T3453][T4046][B166], 2026-11 | [CPU](../system-reference.md#cpu) |
 | EIP93 crypto engine | Works. Slower than the CPU below 512-byte requests and for hashes | [consensus][T3863][B374] | [Crypto](../system-reference.md#crypto) |
 | Inline IPsec engine | Not supported. An RFC driver is posted | [reported][T3571][T3668] | [Crypto](../system-reference.md#crypto) |
-| Fan and hardware monitor | Works, on the vendor fan curve | [consensus][T3489][B15], [source][BASEFILES] | [Cooling](hardware-reference.md#cooling-and-monitoring) |
+| Fan and hardware monitor | Works, on the vendor fan curve. LuCI's dashboard showed the unfitted `temp2` as a sensor at 127.9 °C until 2026-11-30, when it began skipping faulted channels | [consensus][T3489][B15], [source][BASEFILES]. [consensus][T4088][T4089], [source][LUCIPR], 2026-11 | [Cooling](hardware-reference.md#cooling-and-monitoring) |
 | LEDs and reset button | Works. The 10G port LEDs from 2026-09-24 | [source][DTS][HISTORY] | [GPIO assignments](hardware-reference.md#board-gpio-assignments) |
 | GNSS on ttyS2 | Works at 921600, set as 460800 without the baud fix | [reported][T3759][T3804], 2026-07 | [AG3352Q](hardware-reference.md#ag3352q-gnss) |
-| EFR32 on ttyS1 | Works at 115200, set as 230400 without the baud fix. Zigbee NCP, OpenThread RCP and multiprotocol RCP firmware run after a BGAPI DFU flash. OpenThread is stable at 230400 with a 256-byte receive buffer in the radio's firmware | [consensus][T3718][T3803][T3805][T3962], 2026-09. [consensus][T4057][T4074], 2026-11 | [EFR32MG21](hardware-reference.md#efr32mg21) |
+| EFR32 on ttyS1 | Works at 115200, set as 230400 without the baud fix. Zigbee NCP, OpenThread RCP and multiprotocol RCP firmware run after a BGAPI DFU flash. OpenThread is stable at 230400 with a 256-byte receive buffer in the radio's firmware. At 460800 it failed with the SDK's 32-byte default and with buffers up to 2048 bytes | [consensus][T3718][T3803][T3805][T3962], 2026-09. [consensus][T4057][T4074], [reported][T4086], 2026-11 | [EFR32MG21](hardware-reference.md#efr32mg21) |
 
 The HW2.1 unit that linked on neither 10G port ran an official snapshot of unstated date.
 Its 1G ports worked, and its kernel logged each cable insertion [reported][T4054][T4055]. A
@@ -120,6 +121,7 @@ bundles, on Linux 6.18.55. The second was the `SNAPSHOT` build of 2026-11-25, on
 |---|---|---|
 | Chainloader, installer, sysupgrade | Works. Sysupgrade added a `provisioning` volume (see [the OpenWrt flash layout](boot-and-flash.md#openwrt-flash-layout)) | Works |
 | NAND and UBI | Works. UBI marks the unit's one bad block (see [skipped blocks](boot-and-flash.md#skipped-blocks)) | Works |
+| KASLR | Off: the kernel logs `KASLR disabled due to lack of seed` (see [KASLR](boot-and-flash.md#kaslr)) | The kernel logs no KASLR line |
 | `wan` and `lan2`, 1G | Link at 1G full duplex, and traffic | Not tried |
 | `wan` and `lan2`, 10G | Not tried: no 10G link partner | Not tried |
 | `lan3`, 1G | Link and traffic | Link and traffic |
@@ -154,8 +156,23 @@ Citation keys:
 - `[LVPR]`: OpenWrt pull request 25532, "airoha: add W25N04LV support", open as of
   2026-12-04. It carries a U-Boot patch and a Linux patch, each adding the part's ID and
   geometry.
-- `[T<n>]`: post n of the OpenWrt forum thread "Quantum Fiber W1700k support", topic 222776,
-  read 2026-11-07 through post 4049 and 2026-11-25 through post 4084.
+- `[KASLRPR]`: OpenWrt pull request 25290, "airoha: enable KASLR on AN7581 and AN7583",
+  merged 2026-11-04 as commit `01402f4edd51`. It enables KASLR in the kernel, and the TRNG
+  driver in the chainloader, which then supplies the kernel's seed.
+- `[LUCIPR]`: LuCI pull request 9337, "luci-mod-dashboard: skip faulted temperature
+  channels", merged 2026-11-30 as commit `50e4585f1064`. The dashboard's temperature card
+  drops a channel whose `temp*_fault` reads 1.
+- `[MT76PWR]`: openwrt/mt76 commit `5a9b590919a6`, "wifi: mt76: mt7996: enable the SKU power
+  limit table" (2026-10-06), with its commit message. The same repository's commit
+  `9b06eef07184`, "wifi: mt76: mt7996: limit the SKU TX power to the current channel"
+  (2026-11-19), with its message. OpenWrt main's `package/kernel/mt76` carries the first
+  from commit `98b1185d0393` (2026-10-08) and the second from `a09ffc456da7` (2026-12-08).
+- `[WSCRIPTS]`: OpenWrt main at commit `b58559f12c67` (2026-12-10):
+  `package/network/config/wifi-scripts/files-ucode/lib/netifd/wireless/mac80211.sh`, its
+  `setup_phy`.
+- `[T<n>]`: post n of the OpenWrt forum thread "Quantum Fiber W1700k support", topic 222776.
+  It was read through post 4049 on 2026-11-07, through post 4084 on 2026-11-25 and through
+  post 4135 on 2026-12-09.
 - `[B<n>]`: post n of the OpenWrt forum thread "Gemtek W1700K Community Builds", topic 249319,
   read 2026-11-07 through post 530 and 2026-11-25 through post 531.
 

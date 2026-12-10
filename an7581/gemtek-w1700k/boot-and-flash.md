@@ -637,6 +637,35 @@ prints `Winbond SPI NAND was found.` and
 `512 MiB, block size: 256 KiB, page size: 4096, OOB size: 256`
 [measured, 2026-12-04, u-boot 2026.07][INSTALLLOG].
 
+### KASLR
+
+OpenWrt's AN7581 kernel is relocatable and randomizes its base address (KASLR) from
+2026-11-04 [source][KCONFIG][KASLRPR]. It takes the random offset from `/chosen/kaslr-seed`
+in the tree it boots with. A chainloader built from 2026-11-04 on reads a seed from the SoC's
+[TRNG](../system-reference.md#trng) and writes it there [source][CHAINLOADER][KASLRPR].
+
+A kernel that finds no seed runs without KASLR. The reference unit's chainloader, built on
+2026-10-18, passes none. Its kernel logged `KASLR disabled due to lack of seed`
+[measured, 2026-12-04, 6.18.64][INSTALLLOG][PROBE].
+
+Sysupgrade writes only the `fit` volume [source][BASEFILES]. A unit therefore keeps the
+chainloader it was installed with, and gains KASLR only once `chainloader` is rewritten.
+Linux maps that partition read-only [source][DTS]. One poster rewrote it from a running
+system through the `mtd-rw` module, and the next boot ran with KASLR [reported][T4131][T4133]:
+
+```
+apk add kmod-mtd-rw
+insmod mtd-rw.ko i_want_a_brick=1
+mtd -r write ./openwrt-airoha-an7581-gemtek_w1700k-ubi-chainload-uboot.itb /dev/mtd1
+```
+
+> [!CAUTION]
+> **Write only a chainloader that reads the unit's NAND.** OpenWrt main's chainloader does not
+> read the W25N04LV (see [the chainloader](#the-chainloader)). A chainloader that cannot read
+> the NAND, or a write cut short, leaves only the console's [recovery paths](#recovery-paths)
+> [inferred]. A factory-bad block below `0x60_0000` also puts the vendor U-Boot's read one
+> block above Linux's `mtd1` (see [skipped blocks](#skipped-blocks)) [inferred].
+
 ## The installer
 
 The community installer is an OpenWrt initramfs that builds the OpenWrt layout from a stock or
@@ -709,9 +738,11 @@ Citation keys:
 - `[IMAGE]`: the same tree's `target/linux/airoha/image/an7581.mk`, the `gemtek_w1700k-ubi`
   device.
 - `[BASEFILES]`: the same tree's `target/linux/airoha/an7581/base-files/lib/upgrade/platform.sh`.
+- `[KCONFIG]`: the same tree's `target/linux/airoha/an7581/config-6.18`.
 - `[CHAINLOADER]`: the same tree's
   `package/boot/uboot-airoha/patches/999-airoha-add-gemtek-w1700k.patch`, with its commit
-  message, and `package/boot/uboot-airoha/Makefile`.
+  message, `112-rng-airoha-add-support-for-the-Airoha-TRNG.patch` and
+  `package/boot/uboot-airoha/Makefile`.
 - `[INSTALLER]`: hurrian/w1700k-ubi-installer at commit `46df1f5`,
   `files/installer/install.sh`.
 - `[INSTALLER2]`: w1700k/ubi2-installer at commit `39519d8` (2026-10-18),
@@ -720,6 +751,9 @@ Citation keys:
 - `[SYSUPGRADE]`: OpenWrt main's `package/base-files/files/sbin/sysupgrade` and
   `lib/upgrade/nand.sh`, read 2026-12-04, with commit `3f26ab3d4d97`, "base-files: keep
   kernel and rootfs UBI volume IDs with provisioning" (2026-10-01).
+- `[KASLRPR]`: OpenWrt pull request 25290, "airoha: enable KASLR on AN7581 and AN7583",
+  merged 2026-11-04 as commit `01402f4edd51`. It enables the kernel's `RANDOMIZE_BASE` and
+  `RELOCATABLE`, and the chainloader's TRNG driver, which supplies `/chosen/kaslr-seed`.
 - `[SDR]`: h0m3us3r/w1700k-sdr at commit `0b0413e`, `include/hw/an7581/w1700k_board.h`. It
   documents the stock partition map compiled into the vendor U-Boot, `tcboot.bin`'s layout,
   the image checks and the NAND geometry.
@@ -735,8 +769,9 @@ Citation keys:
   a stock boot log from firmware `WXK001-05.00.30.64`.
 - `[GH10]`: GitHub discussion 10 in w1700k/builds, "W1700K2 Support?", 2026-05-12 to
   2026-06-06. It carries a HW2.1 unit's stock layout and the RTL8261CE driver work on it.
-- `[T<n>]`: post n of the OpenWrt forum thread "Quantum Fiber W1700k support", topic 222776,
-  read 2026-11-07 through post 4049 and 2026-11-25 through post 4084.
+- `[T<n>]`: post n of the OpenWrt forum thread "Quantum Fiber W1700k support", topic 222776.
+  It was read through post 4049 on 2026-11-07, through post 4084 on 2026-11-25 and through
+  post 4135 on 2026-12-09.
 - `[B<n>]`: post n of the OpenWrt forum thread "Gemtek W1700K Community Builds", topic 249319,
   read 2026-11-07 through post 530 and 2026-11-25 through post 531.
 

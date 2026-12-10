@@ -204,6 +204,21 @@ The tree reserves the NPU's memory [source][DTSI]:
 
 A board with no NPU-offloaded Wi-Fi chip reserves `npu-binary` alone [source][DTSI].
 
+The NPU reaches host DRAM only from `0x8000_0000` to `0xbfff_ffff`. An address above that
+aliases into the lower 1 GiB [reported][NPUDMA]. The regions above all lie inside the window
+[source][DTSI]. On the W1700K, DRAM runs to `0xffff_ffff` (see the system reference's
+[memory map](system-reference.md#memory)). Nothing keeps the NPU's coherent buffers below
+`0xc000_0000`: mt76's NPU descriptor rings, its RRO and TXD buffers, and the NPU's mailbox.
+With low DRAM reserved away, one W1700K hung just after the MT7996 firmware loaded
+[reported][NPUDMA].
+
+A change posted for OpenWrt, open as of 2026-12-09, adds a `shared-dma-pool` region inside
+the window and assigns it to the NPU. It holds 1 MiB, or 16 MiB on a board with Wi-Fi
+offload, where mt76 and the mailbox take about 10.7 MiB. An allocation from it fails rather
+than fall outside the window. Packet buffers bypass the pool and pass to the MT7996's own DMA
+engine. On a W1700K with 96% of transmit buffers above the window, traffic stayed intact
+[reported][NPUDMA].
+
 The NPU firmware is not signature-checked: a firmware rebuilt from reverse-engineered code
 ran Wi-Fi offload [reported][B397][B398].
 
@@ -308,6 +323,11 @@ Citation keys:
   (2026-11-24), its known issues.
 - `[XRPR]`: the discussion of OpenWrt pull request 26296, 2026-10-30 to 2026-11-02: iperf3
   runs on two XR1710G units, and the PR author's analysis of them.
+- `[NPUDMA]`: OpenWrt pull request 25928, "airoha: constrain AN7581 NPU DMA to its DRAM
+  window", open as of 2026-12-09 at head `23d295c6cb76`. Its description was read, with its
+  `an7581.dtsi` and `an7581-npu-wlan.dtsi` changes and the commit message of its patch
+  `925-net-airoha-npu-attach-a-coherent-pool-in-the-NPU-window.patch`. The description
+  relays the window's limits from Airoha.
 - `[FANBOY]`: OpenWRT-fanboy/OpenW1700k, branch `snapshot` at commit `a224501855`
   (2026-11-25): the description of its patch
   `745-net-pcs-airoha-extend-manual-rx-calib-to-E2-silicon.patch`.

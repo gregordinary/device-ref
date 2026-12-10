@@ -496,6 +496,12 @@ command error by default instead [source][SISDK].
 - **Spinel:** `otbr-agent` takes a radio URL such as
   `spinel+hdlc+uart:///dev/ttyS1?uart-baudrate=460800`. Its options include
   `uart-flow-control` and `enable-coex` [source][OT].
+- **UART receive buffer:** the SDK's USART stream buffers 32 received bytes by default, and
+  runs without flow control [source][SISDK]. On the W1700K, an OpenThread RCP built with that
+  buffer failed at 460800, and its builder traced the failure to receive overruns
+  [reported][T4086]. The
+  [OpenWrt status](../an7581/gemtek-w1700k/openwrt-status.md#subsystem-status) gives the
+  settings reported stable.
 - **CPC:** `cpcd` encrypts the link with AES-GCM by default. `disable_encryption` needs an RCP
   built without CPC security [source][CPCD], [reported][GTX].
 - **CPC framing:** without byte stuffing, a resynchronizing receiver can take payload bytes
@@ -592,7 +598,8 @@ Citation keys:
 - `[SISDK]`: SiliconLabs/simplicity_sdk at v2025.6.3 (`b41bec3`), with v2024.6.0, v2024.12.0,
   v2025.6.1 and v2025.6.2: the same paths, plus `protocol/bluetooth/inc/sl_bgapi.h`,
   `platform/common/inc/sl_status.h`, `platform/service/legacy_hal/` (`reset-def.h`,
-  `diagnostic.c`) and `platform/service/clock_manager/config/`.
+  `diagnostic.c`), `platform/service/clock_manager/config/` and
+  `platform/service/iostream/config/s2/sl_iostream_usart_inst_config.h`.
 - `[SPINEL]`: R. Quattlebaum and J. Woodyatt, "Spinel Host-Controller Protocol",
   draft-rquattle-spinel-unified-00, 2017.
 - `[OT]`: openthread/openthread at `4edefd9`: `src/posix/platform/radio_url.cpp`,
@@ -613,4 +620,4 @@ Citation keys:
 - `[DOER]`: doer.ee, "W1700K" reverse-engineering and Thread firmware pages, 2026-09-13.
   Their measurements were taken on the author's own units, so they are graded `[reported]`.
 - `[T<n>]`: post n of the OpenWrt forum thread "Quantum Fiber W1700k support", topic 222776,
-  read 2026-11-07.
+  read 2026-11-07, and 2026-12-09 through post 4135.

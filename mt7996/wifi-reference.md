@@ -257,11 +257,28 @@ MT7977 from 4850 to 7125 MHz only: 5/8 below 5926 MHz and 3/4 from 5926 MHz [sou
 
 ## Regulatory and transmit power
 
-OpenWrt's `mt7996e` applies no transmit-power limit on the W1700K as of 2026-06. The radios
-transmit at their table maximum whatever the configuration asks, and
-`/sys/kernel/debug/ieee80211/phy0/mt76/band0/txpower_sku` shows `SKU: disable`
-[consensus][T3597][T3620][T3622]. Fixes for `iwinfo`, `mt76` and the wireless scripts are in
-review [reported][T3763][T3771][T3773].
+As of 2026-06, OpenWrt's `mt7996e` applied no transmit-power limit on the W1700K. The radios
+transmitted at their table maximum whatever the configuration asked, and
+`/sys/kernel/debug/ieee80211/phy0/mt76/band0/txpower_sku` showed `SKU: disable`
+[consensus][T3597][T3620][T3622]. Fixes for `iwinfo`, `mt76` and the wireless scripts were
+then in review [reported][T3763][T3771][T3773].
+
+The driver uploaded the per-rate limit table but never enabled it, so each radio kept its
+EEPROM target power. The mt76 driver enables the table per band from 2026-10-06. The
+per-path backoff table stays disabled [source][MT76PWR].
+
+Since the bands became radios of one wiphy, a scan before any BSS set its power ran under a
+0 dBm limit. From 2026-11-19 the limit is the current channel's maximum, lowered to the
+BSS's power once one sets it [source][MT76PWR]. OpenWrt main builds the first change from
+2026-10-08 and the second from 2026-12-08 [source][MT76PWR].
+
+OpenWrt's wireless scripts set a radio's configured power with `iw phy <phy> set txpower`,
+which applies to the whole wiphy [source][WSCRIPTS]. On an MT7992 board the band set up last
+therefore set every band's power [reported][TXPR]. A fractional setting such as 17.5 dBm
+becomes `fixed 17.500` [source][WSCRIPTS], which `iw` rejects, so no power is set
+[reported][TXPR]. A change that sets each band's power on that band's interfaces, from
+`netifd`, is open as of 2026-12-09. A multi-link interface spanning bands still takes one
+power [source][TXPR].
 
 The board's vendor tables select SKU index 3 on the W1700K and 4 on the W1700K2 for 6 GHz
 [reported][T3286]. The stock firmware is certified for 6 GHz standard power with automated
@@ -289,6 +306,18 @@ Citation keys:
   `files/installer/install.sh`: the EEPROM's location and magic.
 - `[TEARDOWN]`: hungvu.tech, "Quantum Fiber W1700K teardown, board view, and UART pins",
   2024-10-01: the chip markings.
+- `[MT76PWR]`: openwrt/mt76 commit `5a9b590919a6`, "wifi: mt76: mt7996: enable the SKU power
+  limit table" (2026-10-06), with its commit message. The same repository's commit
+  `9b06eef07184`, "wifi: mt76: mt7996: limit the SKU TX power to the current channel"
+  (2026-11-19), with its message. OpenWrt main's `package/kernel/mt76` carries the first
+  from commit `98b1185d0393` (2026-10-08) and the second from `a09ffc456da7` (2026-12-08).
+- `[WSCRIPTS]`: OpenWrt main at commit `b58559f12c67` (2026-12-10):
+  `package/network/config/wifi-scripts/files-ucode/lib/netifd/wireless/mac80211.sh`, its
+  `setup_phy`.
+- `[TXPR]`: OpenWrt pull request 26325, "wifi-scripts: set the TX power per radio on
+  multi-radio wiphys", open as of 2026-12-09 at head `0d21f8414067`. Its description,
+  measured on an MT7992 board, was read with its changes to `mac80211.sh` and
+  `wireless-device.uc`.
 - `[T<n>]`: post n of the OpenWrt forum thread "Quantum Fiber W1700k support", topic 222776,
   read 2026-11-07.
 - `[B<n>]`: post n of the OpenWrt forum thread "Gemtek W1700K Community Builds", topic 249319,

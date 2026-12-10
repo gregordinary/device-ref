@@ -524,11 +524,16 @@ factory data names the fan model in `fan_id`, for example `sunon_w1700k`
 939 rpm at PWM 54 [measured, 2026-12-04, 6.18.64][DUMP][PROBE].
 
 The NCT7802 reports `in0` (the 3.3 V rail), `fan1`, a thermal diode on `temp1` and `temp4`.
-Its `temp2` reads `FAULT` [consensus][T546][T3340]. On the reference unit, at idle, `in0`
-read 3.312 V, `temp1` 25.1 °C and `temp4` 27.0 °C. Its `temp2` read 127.9 °C
-[measured, 2026-12-04, 6.18.64][PROBE], an open input's reading [inferred]. The SoC's own sensors and trip points are
-in the [system reference](../system-reference.md#thermal). The MT7996 reports a temperature
-per band [reported][T546].
+On the reference unit, at idle, `in0` read 3.312 V, `temp1` 25.1 °C and `temp4` 27.0 °C
+[measured, 2026-12-04, 6.18.64][PROBE]. The SoC's own sensors and trip points are in the
+[system reference](../system-reference.md#thermal). The MT7996 reports a temperature per band
+[reported][T546].
+
+The NCT7802's `temp2` reads `FAULT` [consensus][T546][T3340]. On the reference unit it read
+127.9 °C [measured, 2026-12-04, 6.18.64][PROBE]. The input is set for an external thermal
+diode that the board does not fit. The chip flags it in `temp2_fault` and returns its
+out-of-range value [reported][T4091]. OpenWrt's tree configures none of the chip's channels,
+so the driver keeps the chip's own mode setting and lists the input [source][DTS][NCTDRV].
 
 ## Power
 
@@ -650,6 +655,9 @@ Citation keys:
 - `[PINCTRL]`: Linux `drivers/pinctrl/airoha/pinctrl-an7581.c`, master branch read
   2026-12-04, last changed in commit `449938968136` (2026-09-01): the chip SCU's
   pin-function registers and the pin groups.
+- `[NCTDRV]`: Linux `drivers/hwmon/nct7802.c`, master branch read 2026-12-09, last changed in
+  commit `4dd10fbbeb9c` (2026-11-06): the mode register's decoding, the `temp*_fault`
+  attributes and the device-tree `channel` nodes.
 - `[SPINAND]`: Linux `drivers/mtd/nand/spi/winbond.c`, master branch read 2026-12-04, last
   changed in commit `01947ecc37bd` (2026-09-25): the Winbond parts' IDs and geometry.
 - `[LVDS]`: Winbond, W25N04LV datasheet, Revision A, 2026-03-24, published on winbond.com as
@@ -660,9 +668,10 @@ Citation keys:
   answer to a keypress.
 - `[SKY]`: skyboooox/ImmortalWrt-Gemtek-17xx at `3530f89`,
   `docs/reference/hardware-baseline.md`: measured on an XR1710G.
-- `[T<n>]`: post n of the OpenWrt forum thread "Quantum Fiber W1700k support", topic 222776,
-  read 2026-11-07 through post 4049 and 2026-11-25 through post 4084. Its posts carry boot
-  logs, command output and FCC-document readings from posters' own units.
+- `[T<n>]`: post n of the OpenWrt forum thread "Quantum Fiber W1700k support", topic 222776.
+  It was read through post 4049 on 2026-11-07, through post 4084 on 2026-11-25 and through
+  post 4135 on 2026-12-09. Its posts carry boot logs, command output and FCC-document readings from
+  posters' own units.
 - `[B<n>]`: post n of the OpenWrt forum thread "Gemtek W1700K Community Builds", topic 249319,
   read 2026-11-07 through post 530 and 2026-11-25 through post 531.
 

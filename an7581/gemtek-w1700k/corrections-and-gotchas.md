@@ -92,7 +92,9 @@ Failing supplies have caused dead Wi-Fi, PCIe errors and boot loops on several u
 | A `tftpboot` started late stalls | [The vendor U-Boot's networking](boot-and-flash.md#networking) |
 | `dsd` is unique per unit | [Factory data](boot-and-flash.md#factory-data) |
 | Sysupgrade refuses a different layout version | [Layout versions](boot-and-flash.md#layout-versions) |
+| A sysupgrade does not enable KASLR: the chainloader supplies its seed | [KASLR](boot-and-flash.md#kaslr) |
 | The console's pin order is disputed | [The console header](hardware-reference.md#the-console-header) |
+| A sensor at 127.9 °C is the NCT7802's unfitted `temp2`, not heat | [Cooling and monitoring](hardware-reference.md#cooling-and-monitoring) |
 | A GNSS strap footprint starts the receiver in download mode | [AG3352Q GNSS](hardware-reference.md#ag3352q-gnss) |
 | A 2.5G `wan` link can stop passing frames with no link change | [Subsystem status](openwrt-status.md#subsystem-status) |
 | A frequency above its voltage panics some units | [Operating points](../system-reference.md#operating-points) |

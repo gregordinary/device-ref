@@ -90,17 +90,22 @@ gives the register that tells them apart. The reference unit's PHYs read the val
 gives the RTL8261N, while OpenWrt's driver names that value the RTL8261BE (see
 [the PHYs](openwrt-status.md#the-phys)).
 
-The stock firmware's application archive carries kernel modules whose names point at further
-parts [measured, 2026-12-09][BOOT]:
+The stock firmware's application archive carries kernel modules for further parts [measured,
+2026-12-09][BOOT]. Their code shows what each drives [measured, 2026-12-10][FILES]:
 
-| Module | Part, by the module's name [inferred] |
+| Module | What it drives |
 |---|---|
-| `i2c-poe.ko` | The HS104PTI PoE controller, on I2C |
-| `i2c-rtc.ko` | A real-time clock, on I2C. None is identified on the reference unit, and its clock does not survive a boot (see below) |
-| `i2c-ddm.ko` | The SFP+ module's digital diagnostics, on I2C |
-| `i2c-encyt.ko` | The DM2016 software-protection chip, U19, on I2C |
-| `gpio-atsha.ko` | An Atmel ATSHA authentication chip, on GPIO lines. None is identified in the photographs [measured][PHOTO] |
-| `system_gpio.ko`, `reset.ko` | The board's GPIOs, and the reset button SW2 |
+| `i2c-poe.ko` | The PoE controller, on I2C. It also switches the PoE LEDs through the switch's LED software control |
+| `i2c-rtc.ko` | A PCF8563 real-time clock, on I2C. None is identified on the reference unit, and its clock does not survive a boot (see below) |
+| `i2c-ddm.ko` | SFP module diagnostics, on I2C |
+| `i2c-encyt.ko` | The DM2016 software-protection chip, U19, on I2C, with DES and MD5 routines |
+| `gpio-atsha.ko` | An ATSHA204 authentication chip, over I2C driven by bit-banging GPIO lines. None is identified in the photographs [measured][PHOTO] |
+| `system_gpio.ko` | A character device through which the application reads and sets GPIOs |
+| `reset.ko` | A character device that resets the chip through a register write. It reads no button |
+
+The modules serve several Hasivo models. Their per-port tables cover 24 ports behind RTL8231
+GPIO expanders [measured, 2026-12-10][FILES]. The photographs show no RTL8231 on this board
+[measured][PHOTO].
 
 A module does not show that its part is fitted. The non-PoE S600W-5XGT-1S+ loads `i2c_rtc`,
 yet its clock resets to 2022-06-01 at every boot, and it carries no backup battery
@@ -122,7 +127,9 @@ On a Horaco ZX-SW82TS-L2P, a PCF8563 RTC does sit on the PoE I2C bus [reported][
 
 Sources: [measured, 2026-12-09][PHOTO]. The signals on `J1`, `J8` and `J9` are not measured.
 An STC8 loads its firmware over a UART, so `J8` is likely U23's programming port [inferred].
-The function of the reset button under the stock firmware is not measured.
+The stock firmware's reboot log records one reboot as a `Key reboot` [measured,
+2026-12-10][FILES]. So under the stock firmware the reset button reboots the switch
+[inferred].
 
 ## Buses and GPIOs
 
@@ -144,10 +151,18 @@ reference unit has its PoE board (see [parts](#parts)), so the bus is expected t
 [expected]. OpenWrt's S600WP-5GT-2S+ tree drives its HS104 and STC8 over GPIO 23 for SCL and
 GPIO 22 for SDA [source][OWDTS].
 
+Four of the reference unit's stock modules share one bus: those for the PoE controller, the
+DM2016, the real-time clock and the ATSHA chip. Each sets SCL to GPIO 3 and SDA to GPIO 4
+[measured, 2026-12-10][FILES]. The PoE
+module carries no I2C address for the controller. The application supplies it with each
+transfer [measured, 2026-12-10][FILES].
+
 On the reference unit, GPIO 5 reads low throughout a press of the reset button and does not
 follow it [measured, 2026-12-10, 6.18.36][OWBOOT]. A proposed OpenWrt tree for the
 S600W-5XGT-1S+ gives the button that GPIO [source][OWPR] (see
-[reset button](openwrt-status.md#reset-button)).
+[reset button](openwrt-status.md#reset-button)). No stock kernel module reads the button, so
+the application reads it through `system_gpio.ko` [inferred]. Which GPIO it reads is not
+measured.
 
 ## Ports
 
@@ -174,25 +189,36 @@ quotes for the supply [reported][STHP]. The configuration command `perpetual poe
 
 ### Switch ports
 
-The stock firmware's hardware profile for the board model `RTL9303_5x8261BE_2XGE_ZHIHUI` places
-the ports on the switch as follows. The map comes from a dump of the profile on the non-PoE
-S600W-5XGT-1S+ [reported][H443][H445]. The reference unit's U-Boot names the same board model
-[measured, 2026-12-09][UBOOT], so the map is expected to hold here [inferred].
+The reference unit's own `rtcore.ko` carries 52 hardware profiles. Profile 9300023,
+`RTL9303_5x8261BE_2XGE_ZHIHUI`, is the board model U-Boot names [measured, 2026-12-09][UBOOT].
+It places the ports on the switch as follows [measured, 2026-12-10][FILES][HWPTOOL]. A dump of
+the same profile on the non-PoE S600W-5XGT-1S+ agrees [reported][H443][H445].
 
-| Switch port | Medium | SerDes | SMI bus | PHY address |
-|---|---|---|---|---|
-| 0 | Copper | 2 | 0 | 0 |
-| 8 | Copper | 3 | 0 | 16 |
-| 16 | Copper | 4 | 1 | 0 |
-| 20 | Copper | 5 | 1 | 16 |
-| 24 | Copper | 6 | 2 | 0 |
-| 25, 26 and 27 | SerDes | 7, 8 and 9 | None | None |
-| 28 | The CPU port | None | None | None |
+| Switch port | Medium | SerDes | SerDes mode | SMI bus | PHY address |
+|---|---|---|---|---|---|
+| 0 | Copper, 10G | 2 | USXGMII | 0 | 0 |
+| 8 | Copper, 10G | 3 | USXGMII | 0 | 16 |
+| 16 | Copper, 10G | 4 | USXGMII | 1 | 0 |
+| 20 | Copper, 10G | 5 | USXGMII | 1 | 16 |
+| 24 | Copper, 10G | 6 | USXGMII | 2 | 0 |
+| 25, 26 and 27 | SerDes, 10G | 7, 8 and 9 | 10GBASE-R | None | None |
+| 28 | The CPU port | None | None | None | None |
 
-The SDK names the copper ports' PHY `RTL8261B/8261N` [reported][H443]. The profile describes
-three SerDes ports, and the board wires one SFP+ cage [reported][H446][H495]. The dump does not
-show the SerDes lanes' polarity, which the stock `rtcore.ko` holds (see
-[the application archive](stock-firmware.md#the-application-archive)).
+Every SerDes lane runs at normal polarity, on receive and on transmit. No copper port swaps its
+MDI pins or pairs [measured, 2026-12-10][FILES]. The profile gives the five PHYs one type, one
+port each [measured, 2026-12-10][FILES]. The SDK names the copper ports' PHY `RTL8261B/8261N`
+[reported][H443]. The profile describes three SerDes ports, and the board wires one SFP+ cage
+[reported][H446][H495].
+
+The profile drives the port LEDs through the serial LED interface, active high, with three LEDs
+per port [measured, 2026-12-10][FILES]. Read with OpenWrt's names for the bits
+[source][OWPR], the definitions are these:
+
+| LED | Definition | Lights for |
+|---|---|---|
+| 0 | `0x201` | A link at 10G |
+| 1 | `0xbff` | A link or activity at any speed. Bits 2, 4 and 6 are also set, and OpenWrt names none of them |
+| 2 | `0x20a` | A link at 2.5G or 5G |
 
 A proposed OpenWrt tree places `lan1` to `lan5` on switch ports 0, 8, 16, 20 and 24, by the
 PHYs above [source][OWPR]. Under it, front ports 1 to 5 link as `lan1` to `lan5` in order
@@ -313,7 +339,10 @@ Citation keys:
   published on Scribd.
 - `[OWPR]`: OpenWrt pull request 22106, at its head commit `f86d152d71`, "realtek: add
   hasivo,s600w-5xgt-1s+ switch". Its tree is
-  `target/linux/realtek/dts/rtl9303_hasivo_s600w-5xgt-1sp.dts`.
+  `target/linux/realtek/dts/rtl9303_hasivo_s600w-5xgt-1sp.dts`. Its LED bit names are in
+  `target/linux/realtek/dts/macros.dtsi`.
+- `[HWPTOOL]`: `parse_hwp.py` in the public repository `mensi/rtl930x_tools` on GitHub, for the
+  layout of the SDK's hardware-profile structures.
 
 Captures from the reference unit, kept with its evidence outside this repository. Those of
 2026-12-06 and 2026-12-09 were taken under stock firmware 7.5.5. These were taken over the
@@ -339,7 +368,11 @@ These were taken at the console on 2026-12-09:
   the chip markings and headers. They also show the main board with the PoE board removed,
   and the reset button.
 
-This was taken on 2026-12-10, with the reference unit running OpenWrt from RAM:
+These come from 2026-12-10:
 
 - `[OWBOOT]`: two boots of OpenWrt from RAM. They carry the U-Boot session that loaded each,
   both kernels' logs, console sessions under OpenWrt and the host's link counters.
+- `[FILES]`: the stock firmware's files, extracted from the flash image read that day. They
+  carry both stock JFFS2 file systems, the application archive and its kernel modules. They
+  also carry the slot 0 kernel with its built-in root file system, and the hardware profiles
+  read from that root file system's `rtcore.ko`.

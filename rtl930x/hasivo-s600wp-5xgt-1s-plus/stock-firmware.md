@@ -20,9 +20,11 @@ the U-Boot prompt carries its date: `[measured, 2026-12-09]`. The flash was read
 | U-Boot toolchain | Realtek MSDK-4.8.5p1 Build 2536: `mips-linux-uclibc-xgcc` 4.8.5 and GNU ld 2.24.0 |
 | Kernel | Linux 3.18.24 #99, built 2026-07-09, tagged `9300 7v5` |
 | Init | BusyBox v1.00, built 2026-07-09 |
+| Switch SDK | 3.6.8, by U-Boot's version and the archive's `9300-sdk3.6.8`. The kernel's root file system reports "Realtek/SDK Version 3.2.0" |
 
 Sources: [measured, 2026-12-06, 3.18.24][CLI] for the firmware, the patch and the kernel.
-[measured, 2026-12-09][BOOT][UBOOT] for U-Boot, its toolchain and BusyBox.
+[measured, 2026-12-09][BOOT][UBOOT] for U-Boot, its toolchain and BusyBox. [measured,
+2026-12-10][FILES] for the SDK.
 
 ## The vendor U-Boot
 
@@ -154,6 +156,10 @@ big-endian CRC-32, then 65532 bytes of variables, padded with zeros [measured,
 U-Boot's `ipaddr` is in a different /24 from the firmware's factory management address
 [measured, 2026-12-09][UBOOT][CLI].
 
+U-Boot's built-in defaults differ from the saved environment. They set `bootdelay=1` and
+`boardmodel=RTL8393M_DEMO` [measured, 2026-12-10][FILES]. `kerneldebug` starts a debug mode in
+the stock firmware (see [debug mode](#debug-mode)).
+
 ## Boot sequence
 
 From power-on, the reference unit boots in this order [measured, 2026-12-09][BOOT]:
@@ -166,14 +172,40 @@ From power-on, the reference unit boots in this order [measured, 2026-12-09][BOO
 4. U-Boot decompresses the kernel to `0x80000000` and enters it at `0x80316930`.
 5. Linux 3.18.24 starts with its console on `ttyS0` at 38400. It partitions the flash from a
    table built into the kernel (`MTD partitions obtained from built-in array`).
-6. BusyBox init runs `/etc/rc`, then starts `/bin/sh` on `/dev/ttyS0`.
+6. BusyBox init runs `/etc/rc` from the kernel's built-in root file system. It then starts
+   `/bin/sh /mnt/do` on `ttyS0`, and starts it again whenever it ends.
 7. The firmware decompresses `/mnt/switch.tar.gz`, loads its kernel modules, starts the
    spanning-tree and link-aggregation daemons, and loads the configuration.
 8. The switch application prints the product and its firmware version, and opens its
    `Username:` login on the console.
 
-The shell on the console starts before the switch application opens its login there
-[measured, 2026-12-09][BOOT]. Input to that shell is not tested.
+The kernel's built-in root file system and the scripts on `/mnt` carry out steps 6 to 8
+[measured, 2026-12-10][FILES]:
+
+- `/etc/rc` mounts `mtdblock6` as JFFS2 at `/mnt`, and nothing else from the flash. It loads
+  the switch SDK's modules, `rtcore`, `rtk`, `rtnic` and `rtdrv`. It then runs `/mnt/envtest`.
+- `/mnt/do` unpacks `/mnt/switch.tar.gz` into `/tmp`, or `/mnt/switch.tar.gz.bak` when the
+  first is missing. It then runs `/tmp/switch/other/do_next`.
+- `do_next` loads the board's modules (see [parts](hardware-reference.md#parts)), with no
+  parameters, and makes a device node for each. It starts `nsm`, `mstpd` and `lacpd`.
+- Without `/mnt/l2`, `do_next` also starts the routing daemons. The reference unit carries
+  `/mnt/l2`, which makes it the layer 2 build.
+- `do_next` ends by running `imi` with `/mnt/switch.cfg`. `imi` holds the console from there on.
+
+The shell on the console is that script, so the switch application holds the console once it
+starts [inferred].
+
+### Debug mode
+
+`/mnt/envtest` reads U-Boot's environment from `BDINFO`. When `kerneldebug` reads `1`, it
+creates `/mnt/debug` [measured, 2026-12-10][FILES]. The saved value is `0` (see
+[environment](#environment)). With `/mnt/debug` present, `/etc/rc` gives `eth0` a fixed address.
+`/mnt/do` then starts a shell on the console in place of the switch application [measured,
+2026-12-10][FILES].
+
+> [!CAUTION]
+> **Setting `kerneldebug` writes the flash.** The variable reaches the next boot only through
+> `saveenv`, which rewrites `BDINFO` [inferred]. Read the flash out first.
 
 The console marks step 7 with `Start to run IFKSDK ...`. Then come `Start to load` lines for the
 PoE, encyt, GPIO, reset, RTC and atsha modules, `Start to run MSTP ...` and
@@ -208,9 +240,16 @@ Sources: [measured, 2026-12-09][UBOOT] for U-Boot's partitions, and [measured,
 Past `0x300000`, U-Boot divides the flash into two image slots of 14.5 MiB, `RUNTIME1` and
 `RUNTIME2`, for `boota` [measured, 2026-12-09][UBOOT]. The stock kernel divides it into a
 7 MiB `RUNTIME` and a 22 MiB `RUNTIME2`. `RUNTIME` starts with slot 0 and holds the kernel
-image [inferred]. The kernel's `RUNTIME2` is the JFFS2 file system mounted at `/mnt`
-[measured, 2026-12-06, 3.18.24][CLI]. It spans the last 7.5 MiB of slot 0 and the whole of
-slot 1. `boota`'s choice of slot is not measured.
+image, and is erased past it [measured, 2026-12-10][IMAGE]. The kernel's `RUNTIME2` is the
+JFFS2 file system mounted at `/mnt` [measured, 2026-12-06, 3.18.24][CLI]. It spans the last
+7.5 MiB of slot 0 and the whole of slot 1. Slot 1 starts with JFFS2 nodes, and holds no image
+[measured, 2026-12-10][IMAGE].
+
+`boota` takes the slot from the variable `bootpartition`, or from an index given on its command
+line. When a slot fails to boot, it tries the other [measured, 2026-12-10][FILES]. The
+reference unit's environment carries no `bootpartition`, and `boota` boots slot 0 [measured,
+2026-12-09][UBOOT][BOOT]. A failed slot 0 therefore leads to a slot with no image in it
+[inferred]. U-Boot refuses to erase `LOADER` [measured, 2026-12-10][FILES].
 
 > [!CAUTION]
 > **U-Boot's `RUNTIME2` slot holds the stock file system.** A write to that slot destroys the
@@ -243,12 +282,18 @@ numbers do not carry from one Hasivo board to another.
 | `LOADER` | Realtek's preloader, which initializes DRAM, at its start [measured, 2026-12-09][DUMP]. U-Boot follows it [inferred] |
 | `BDINFO` | U-Boot's environment (see [environment](#environment)) [measured, 2026-12-09][DUMP] |
 | `SYSINFO` | Data across all 64 KiB, with no `name=value` text and no valid CRC-32 at its start [measured, 2026-12-09][DUMP]. `printsys` reports it invalid [measured, 2026-12-09][UBOOT] |
-| `JFFS2_CFG` | A big-endian JFFS2 file system. Its live entries are `inos_ifksdk.ko`, `myrundir`, `ssh`, `switch.cfg` and `test.txt` [measured, 2026-12-10][IMAGE] |
+| `JFFS2_CFG` | A big-endian JFFS2 file system. Its live entries are `inos_ifksdk.ko`, `myrundir`, `ssh`, `switch.cfg` and `test.txt`. Only `inos_ifksdk.ko` still carries data [measured, 2026-12-10][IMAGE][FILES] |
 | `JFFS2_LOG` | A big-endian JFFS2 file system with no directory entries [measured, 2026-12-10][IMAGE] |
 | `RUNTIME1` | Slot 0, which `boota` boots [measured, 2026-12-09][BOOT]. It starts with the kernel's image header (see [the slot header](#the-slot-header)) [measured, 2026-12-10][IMAGE] |
 | `RUNTIME2` | Slot 1, which is the last 14.5 MiB of the stock JFFS2 file system [measured, 2026-12-09][UBOOT][BOOT] |
 
-Where the stock firmware mounts `JFFS2_CFG` and `JFFS2_LOG` is not measured.
+The stock firmware mounts neither `JFFS2_CFG` nor `JFFS2_LOG`. Its `/etc/rc` mounts only
+`mtdblock6`, and carries a disabled line that would mount `mtdblock3` [measured,
+2026-12-10][FILES].
+
+`SYSINFO` is the same in both reads. A fifth of its bytes are zero and a quarter have the top
+bit set, with text-like fragments among them [measured, 2026-12-10][IMAGE]. What it holds is
+not determined.
 
 ### The slot header
 
@@ -292,8 +337,18 @@ reports, as three dot-separated groups of four hex digits, stored uncompressed [
 
 At the time of the read the file's node lay at flash offset `0xe42590`, inside U-Boot's slot 0
 [measured, 2026-12-10][IMAGE]. JFFS2 moves nodes when it collects garbage, so the offset is not
-fixed [inferred]. The file system also carries `switch_info/swinfo.txt`, compressed [measured,
-2026-12-10][IMAGE]. Where the rest of the factory data lives is not measured.
+fixed [inferred].
+
+The rest of the factory data is `/mnt/switch_info/swinfo.txt`, stored compressed [measured,
+2026-12-10][IMAGE][FILES]. It carries one `name:value` line for each of `host`, `ip`, `user`,
+`password`, `weblanguage`, `device_type`, `port_type`, `usb_flag`, `poe_bt_num`, `set_power`
+and `logo` [measured, 2026-12-10][FILES]. These are the fields `factory show` prints, less the
+layer 2 flag, the MAC address and the serial number. The layer 2 flag matches `/mnt/l2` (see
+[boot sequence](#boot-sequence)) [inferred].
+
+`/mnt` also carries `uboot-version`, which names `uboot_9300_240711.bin`, and
+`reboot_file.txt`. The second logs each reboot with its cause and the uptime before it, such as
+`Console reboot` and `Key reboot` [measured, 2026-12-10][FILES].
 
 Other Hasivo boards keep the base MAC address in a file, `mac.txt`, on the stock JFFS2 file
 system in `RUNTIME2`. The file writes the address as three dot-separated groups of four hex
@@ -355,11 +410,30 @@ The boot log then lists an `openssh` tree with `sshd`, its configuration and its
 U-Boot's version and the archive's `9300-sdk3.6.8` both carry 3.6.8, the release of Realtek's
 switch SDK [inferred].
 
+The archive ends with a 44-byte trailer after its gzip stream [measured, 2026-12-10][FILES]:
+
+| Bytes | Contents |
+|---|---|
+| 0 to 15 | A 16-byte value. It is not the MD5 of the gzip stream or of the kernel image |
+| 16 to 19 | `0x90abcdef` |
+| 20 to 27 | `93007v5`, padded with a zero |
+| 28 to 39 | Three lengths: the gzip stream plus 16, slot 0's kernel image with its header, and `switch.tar.gz.bak` |
+| 40 to 43 | 4 bytes, not identified |
+
+`do_next` loads the archive's board modules in turn, and makes each a character device
+[measured, 2026-12-10][FILES]. The devices are `/dev/i2c-ddm`, `/dev/poe`, `/dev/i2c-encyt`,
+`/dev/dev-gpio`, `/dev/reset-chip`, `/dev/rtc` and `/dev/gpio-atsha`, on majors 254 down to 248.
+
 On an S600W-5XGT-1S+, `lsmod` under the stock firmware lists the board's modules alongside the
 SDK's `rtcore`, `rtk`, `rtdrv`, `rtnic` and `inos_ifksdk` [reported][H508]. `rtcore.ko` holds
 the SDK's hardware profiles. Each profile maps the switch ports to their SerDes, PHYs and LEDs,
 and sets each SerDes lane's polarity. A published script rebuilds the profiles from the module
-[reported][H468][H470][H596][HWPTOOL]. The reference unit's `rtcore.ko` is not read.
+[reported][H468][H470][H596][HWPTOOL].
+
+On the reference unit, `rtcore`, `rtk`, `rtnic` and `rtdrv` sit in the kernel's built-in root
+file system, not in the archive. `inos_ifksdk` is in the archive [measured, 2026-12-10][FILES].
+The reference unit's `rtcore.ko` carries 52 profiles, and its own profile is in
+[the switch ports](hardware-reference.md#switch-ports) [measured, 2026-12-10][FILES].
 
 ## On the network
 
@@ -451,7 +525,10 @@ their PHYs and the hardware profile [reported][H443][H445] (see
 
 Under a patch on an S1300WP-8GT-2S+, which Horaco sells as the ZX-SW82TS-L2P, the stock
 `/dev/mtd` nodes do not match the MTD numbers. There `/dev/mtd10` opens `SYSINFO`
-[reported][H523].
+[reported][H523]. The reference unit's built-in root file system names each node by its raw
+minor number [measured, 2026-12-10][FILES]. Linux gives MTD partition N the minors 2N and
+2N+1, so a stock `/dev/mtdN` opens partition N/2 [inferred]. On the reference unit `/dev/mtd2`
+therefore opens `BDINFO`, which is how `envtest` reads U-Boot's environment [inferred].
 OpenWrt's installer for the F1100W creates its own nodes with `mknod`, by major and minor
 number, before it writes the flash [source][OWPATCH].
 
@@ -521,3 +598,6 @@ OpenWrt from RAM:
 - `[OWBOOT]`: two boots of OpenWrt from RAM. They carry the U-Boot session that loaded each:
   `rtk network on`, `tftpboot`, `crc32` and `bootm`. They also carry both kernels' logs,
   console sessions under OpenWrt and the host's link counters.
+- `[FILES]`: the stock firmware's files, extracted from `[IMAGE]`. They carry both stock JFFS2
+  file systems, and the application archive with its modules and scripts. They also carry the
+  slot 0 kernel with its built-in root file system, and the strings of `LOADER`'s U-Boot.

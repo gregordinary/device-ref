@@ -40,13 +40,13 @@ wired side links at 1G at most, so no port was tried at a higher speed.
 | 10GBASE-T PHYs | All five bind as RTL8261BE (see [the PHYs](#the-phys)) | [measured][OWBOOT] |
 | Copper ports at 1G | Each of the five links at 1G, in front-panel order as `lan1` to `lan5` | [measured][OWBOOT] |
 | Copper ports at 2.5G, 5G and 10G | Not measured | |
-| Port LEDs | At a 1G link, the green LED at the top right of the jack lights | [measured][OWBOOT] |
-| SFP+ cage | Not measured, with no module fitted | |
+| Port LEDs | At a 1G link, the green LED at the top right of the jack lights. The tree's three LED definitions are the stock profile's (see [switch ports](hardware-reference.md#switch-ports)) | [measured][OWBOOT][FILES] |
+| SFP+ cage | Not measured, with no module fitted. The tree uses SerDes 8, one of the three SerDes ports the stock profile lists | [source][OWPR], [measured][FILES] |
 | CPU port | Carries SSH. The whole flash was read over it | [measured][OWBOOT][IMAGE] |
 | MAC address | Every interface takes U-Boot's placeholder (see [MAC address](#mac-address)) | [measured][OWBOOT] |
 | Reset button | GPIO 5 does not follow the button (see [reset button](#reset-button)) | [measured][OWBOOT] |
 | Temperature sensors | Each PHY and the SoC report a temperature (see [temperatures and fans](#temperatures-and-fans)) | [measured][OWBOOT] |
-| PoE | Not driven. The tree describes no PoE controller | [source][OWPR] |
+| PoE | Not driven. The tree describes no PoE controller. The stock firmware reaches it over GPIO 3 and 4 (see [buses and GPIOs](hardware-reference.md#buses-and-gpios)) | [source][OWPR], [measured][FILES] |
 | Fans | Not driven by the tree | [source][OWPR] |
 
 ## The reference unit
@@ -78,7 +78,8 @@ from that environment [source][OWPR]. The reference unit's environment carries n
 
 GPIO 5 reads low before, during and after a press of SW2 [measured][OWBOOT]. With the tree's
 active-low flag, the button reads as pressed the whole time [inferred]. On the non-PoE
-S600W-5XGT-1S+, the button is reported on none of the SoC's GPIOs [reported][H520].
+S600W-5XGT-1S+, the button is reported on none of the SoC's GPIOs [reported][H520]. No stock
+kernel module reads it either (see [buses and GPIOs](hardware-reference.md#buses-and-gpios)).
 
 ### Temperatures and fans
 
@@ -122,3 +123,5 @@ Captures from the reference unit, kept with its evidence outside this repository
 - `[OWBOOT]`: two boots of OpenWrt from RAM on 2026-12-10. They carry the U-Boot session that
   loaded each, both kernels' logs, console sessions under OpenWrt, and the host's link
   counters at one-second intervals.
+- `[FILES]`: the stock firmware's files, extracted on 2026-12-10 from `[IMAGE]`, with the
+  hardware profiles read from the stock `rtcore.ko`.

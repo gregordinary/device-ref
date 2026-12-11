@@ -5,9 +5,10 @@ vendor U-Boot, the boot sequence, the flash layout, the factory data, the softwa
 surface and the CLI. Board facts are in the [hardware reference](hardware-reference.md).
 
 The reference unit runs firmware 7.5.5, with Linux 3.18.24. It was measured over the network
-on 2026-12-06 and at its console on 2026-12-09. A measurement of the running firmware carries
-its date and its kernel: `[measured, 2026-12-06, 3.18.24]`. A measurement at the U-Boot prompt
-carries its date: `[measured, 2026-12-09]`.
+on 2026-12-06 and at its console on 2026-12-09 and 2026-12-10. A measurement of the running
+firmware carries its date and its kernel: `[measured, 2026-12-06, 3.18.24]`. A measurement at
+the U-Boot prompt carries its date: `[measured, 2026-12-09]`. The flash was read whole on
+2026-12-10, at the U-Boot prompt and under OpenWrt booted from RAM.
 
 ## Versions
 
@@ -50,11 +51,12 @@ Other RTL930x switches report these behaviors, each on the board named:
 
 | Behavior | Evidence |
 |---|---|
-| Ctrl+C, then `z`, then `h`, during a three-second countdown, stops autoboot | [consensus][H531][H570][H575][H609] on the F1100WP-4SX-4XGT, a Horaco ZX-SW82TS-L2 and the F5800W-12S+ |
-| U-Boot 2011.12 builds take Esc, then a fixed password, instead | [reported][H163][H454] on the S1100WP-8GT-SE and S1100W-8XGT-SE |
+| Ctrl+C, then `z`, then `h`, during a three-second countdown, stops autoboot | [consensus][H531][H570][H574] on the F1100WP-4SX-4XGT, a Horaco ZX-SW82TS-L2 and the F5800W-12S+ |
+| U-Boot 2011.12 builds take Esc, then a fixed password, instead | [consensus][H16][H22][H163][OWS1100W] on the S1100WP-8GT-SE, an S600WP-5GT-SE and the S1100W-8XGT-SE |
 | Some recent builds print only the countdown and ignore input | [reported][H530] on an F1100WP-4SX-4XGT with firmware 7.1.9 |
 | Hasivo's support calls the bootloader locked "for safety reasons" | [reported][H532] |
-| A watchdog resets some boards a few minutes after power-on, at the prompt too | [reported][H570][H574] |
+| A watchdog resets some boards a few minutes after power-on, at the prompt too | [consensus][H570][H574] on a Horaco ZX-SW82TS-L2 and the F5800W-12S+. The F5800W-12S+ resets about 375 seconds after power-on |
+| A watchdog that resets only the PoE LEDs, while the board runs on | [reported][H546][H619][H620] on an F1100WP-4SX-4XGT |
 
 The poster of [H530] reached the prompt afterwards with the Ctrl+C, `z`, `h` sequence
 [reported][H532].
@@ -66,7 +68,9 @@ Other boards report `RTL9300#` [reported][H167]. Ctrl+C at the prompt prints `<I
 the prompt again [measured, 2026-12-09][DUMP].
 
 The reference unit stayed at its prompt for nearly eight minutes without a reset, while `md`
-read its flash [measured, 2026-12-09][WIRE][DUMP]. A longer stay is not measured.
+read its flash [measured, 2026-12-09][WIRE][DUMP]. On 2026-12-10 it stayed there for more than
+50 minutes without a reset, through flash reads and network transfers [measured,
+2026-12-10][IMAGE][OWBOOT].
 
 ### Commands
 
@@ -90,14 +94,42 @@ system information` [measured, 2026-12-09][UBOOT].
 The list carries no `tftpput`, so U-Boot sends no file over the network. Its `loadb`, `loads`
 and `loady` receive files and send none [measured, 2026-12-09][UBOOT]. Read through `md.b` at
 38400 baud, with a `crc32` for each 64 KiB, the flash moves at 708 bytes a second
-[measured, 2026-12-09][DUMP]. The whole 32 MiB takes about 13 hours at that rate [inferred].
+[measured, 2026-12-09][DUMP]. At 115200 baud it moves at 2.08 KiB a second [measured,
+2026-12-10][IMAGE]. The whole 32 MiB takes about 13 hours at 38400 baud and about 4.4 hours at
+115200 [inferred].
+
+`setenv baudrate 115200` moves the console to that rate for the session. U-Boot prints
+`## Switch baudrate to 115200 bps andpress ENTER ...`, then gives its prompt at the new rate
+after a carriage return [measured, 2026-12-10][IMAGE]. `setenv baudrate 38400` returns it the
+same way. The environment in the flash keeps 38400 unless `saveenv` runs [inferred].
 
 ### Networking
 
 U-Boot leaves the network off at boot. It prints `Net Initialization Skipped`, then
 `No ethernet found.` [measured, 2026-12-09][BOOT]. Its help text gives `rtk network on` as the
 command that enables networking [measured, 2026-12-09][UBOOT]. Reports from other boards agree
-[reported][H167][H454]. Networking under U-Boot on the reference unit is not measured.
+[consensus][H167][H574][OWS1100W].
+
+On the reference unit, `rtk network on` probes the hardware profile
+`RTL9303_5x8261BE_2XGE_ZHIHUI` and chip 9303. It initializes the MAC, the SerDes and the PHYs,
+and ends with `Please wait for PHY init-time ...` [measured, 2026-12-10][OWBOOT]. A host on
+front port 5 then links at 1G. `tftpboot` loads files into RAM through the device `rtl9300#0`,
+and U-Boot's `crc32` of each load matches the file [measured, 2026-12-10][OWBOOT]. Loads of
+1 MiB and of 5186968 bytes reached about 11 MiB a second at the host's server [measured,
+2026-12-10][OWBOOT]. `bootm` then boots an LZMA legacy uImage from `0x84f00000`, at its own
+load address [measured, 2026-12-10][OWBOOT].
+
+`rtk network on` depends on the board model in the environment [consensus][H536][H570]. The
+help text also lists `rtk show hw_profile_list`, `rtk boardid` and `rtk boardmodel` [measured,
+2026-12-09][UBOOT]. On an S600W-5XGT-1S+, `rtk show hw_profile_list` lists 28 built-in
+profiles, and the board model `RTL9303_5x8261BE_2XGE_ZHIHUI` is profile 9300023
+[reported][H440].
+
+A Horaco ZX-SW82TS-L2 names a model that is not among its profiles, and `rtk network on`
+brings up no networking [reported][H570]. An F1100WP-4SX-4XGT with firmware 7.1.9 shipped with
+a board model under which `tftpboot` failed. It worked after `setenv boardmodel` named
+`RTL9303_5x8261BE_2XGE_ZHIHUI` [reported][H536]. The reference unit's environment already
+names that model (see [environment](#environment)).
 
 ### Environment
 
@@ -143,11 +175,20 @@ From power-on, the reference unit boots in this order [measured, 2026-12-09][BOO
 The shell on the console starts before the switch application opens its login there
 [measured, 2026-12-09][BOOT]. Input to that shell is not tested.
 
+The console marks step 7 with `Start to run IFKSDK ...`. Then come `Start to load` lines for the
+PoE, encyt, GPIO, reset, RTC and atsha modules, `Start to run MSTP ...` and
+`Start to run LACP ...` [measured, 2026-12-09][BOOT]. A forum post reports these lines on a
+Horaco switch. It reads them as one OEM's firmware, sold under the Hasivo, Horaco, GoodTop and
+POEPLUS brands [reported][H465].
+
 ## Flash layout
 
 The flash is a 32 MiB SPI NOR, mapped at `0xb4000000` (see
-[memory and storage](hardware-reference.md#memory-and-storage)). U-Boot and the stock kernel
-each carry a partition table, and the two tables agree up to `0x300000`:
+[memory and storage](hardware-reference.md#memory-and-storage)). It was read whole on
+2026-12-10, partition by partition under OpenWrt [measured, 2026-12-10][IMAGE]. Its first
+3 MiB were also read through U-Boot's `md`, and the two reads agree byte for byte [measured,
+2026-12-10][IMAGE]. U-Boot and the stock kernel each carry a partition table, and the two
+tables agree up to `0x300000`:
 
 | Offset | Size | U-Boot (`flshow`) | Stock kernel |
 |---|---|---|---|
@@ -202,10 +243,23 @@ numbers do not carry from one Hasivo board to another.
 | `LOADER` | Realtek's preloader, which initializes DRAM, at its start [measured, 2026-12-09][DUMP]. U-Boot follows it [inferred] |
 | `BDINFO` | U-Boot's environment (see [environment](#environment)) [measured, 2026-12-09][DUMP] |
 | `SYSINFO` | Data across all 64 KiB, with no `name=value` text and no valid CRC-32 at its start [measured, 2026-12-09][DUMP]. `printsys` reports it invalid [measured, 2026-12-09][UBOOT] |
-| `RUNTIME1` | Slot 0 [inferred], which `boota` boots [measured, 2026-12-09][BOOT] |
+| `JFFS2_CFG` | A big-endian JFFS2 file system. Its live entries are `inos_ifksdk.ko`, `myrundir`, `ssh`, `switch.cfg` and `test.txt` [measured, 2026-12-10][IMAGE] |
+| `JFFS2_LOG` | A big-endian JFFS2 file system with no directory entries [measured, 2026-12-10][IMAGE] |
+| `RUNTIME1` | Slot 0, which `boota` boots [measured, 2026-12-09][BOOT]. It starts with the kernel's image header (see [the slot header](#the-slot-header)) [measured, 2026-12-10][IMAGE] |
 | `RUNTIME2` | Slot 1, which is the last 14.5 MiB of the stock JFFS2 file system [measured, 2026-12-09][UBOOT][BOOT] |
 
-The contents of `JFFS2_CFG` and `JFFS2_LOG` are not measured.
+Where the stock firmware mounts `JFFS2_CFG` and `JFFS2_LOG` is not measured.
+
+### The slot header
+
+Slot 0 starts with a 64-byte legacy uImage header whose magic is `0x93000000`, in place of
+the standard `0x27051956` [measured, 2026-12-10][IMAGE]. The rest of the header is a standard
+one. It names `RTK_SDK`, created 2026-07-09 12:46:35 UTC, with 6378712 bytes of LZMA data, load
+address `0x80000000` and entry `0x80316930` [measured, 2026-12-10][IMAGE]. These are the values
+`boota` prints as it boots the slot [measured, 2026-12-09][BOOT].
+
+A tool that looks for the standard magic finds no image in the slot. OpenWrt's uImage
+splitter reports `no uImage found` in the partition [measured, 2026-12-10, 6.18.36][OWBOOT].
 
 ## Factory data
 
@@ -230,9 +284,31 @@ The contents of `JFFS2_CFG` and `JFFS2_LOG` are not measured.
 
 `poe_bt_num` matches the one 802.3bt port and `set_power` the 150 W PoE cap [inferred].
 
-The base MAC address is not in `BDINFO`, `SYSINFO` or the first 128 KiB of `LOADER`, in binary
-or as text [measured, 2026-12-09][DUMP]. The factory data's place in the flash is not
-measured.
+The reference unit's stock JFFS2 file system, the kernel's `RUNTIME2`, carries `mac.txt`
+[measured, 2026-12-10][IMAGE]. The file holds the base MAC address that the factory data
+reports, as three dot-separated groups of four hex digits, stored uncompressed [measured,
+2026-12-10][IMAGE]. The address appears nowhere else in the flash, in binary or as text
+[measured, 2026-12-10][IMAGE].
+
+At the time of the read the file's node lay at flash offset `0xe42590`, inside U-Boot's slot 0
+[measured, 2026-12-10][IMAGE]. JFFS2 moves nodes when it collects garbage, so the offset is not
+fixed [inferred]. The file system also carries `switch_info/swinfo.txt`, compressed [measured,
+2026-12-10][IMAGE]. Where the rest of the factory data lives is not measured.
+
+Other Hasivo boards keep the base MAC address in a file, `mac.txt`, on the stock JFFS2 file
+system in `RUNTIME2`. The file writes the address as three dot-separated groups of four hex
+digits, under the prefix `00:82:44` [consensus][H478][H512][H558] on a Horaco ZX-SW82TS-L2P and
+an F1100WP-4SX-4XGT. The owner of an F1100W-4SX-4XGT and an F1100WP-4SX-4XGT finds it in an
+`oeminfo` partition instead, without saying on which unit [reported][H559].
+
+OpenWrt's installer for the F1100W reads the address from `/mnt/mac.txt`, and checks the model
+in `/mnt/switch_info/swinfo.txt` [source][OWPATCH]. OpenWrt's base files state that the F1100W
+ships the placeholder `ethaddr`, with its real address in the stock JFFS2 partitions
+[source][OWENV].
+
+The reference unit's `ethaddr` is that placeholder (see [environment](#environment)), and its
+address is in `mac.txt` [measured, 2026-12-10][IMAGE]. An install that writes the flash from
+`0xa00000` on loses the address, unless it is copied out first [inferred].
 
 ## The software
 
@@ -278,6 +354,12 @@ The boot log then lists an `openssh` tree with `sshd`, its configuration and its
 
 U-Boot's version and the archive's `9300-sdk3.6.8` both carry 3.6.8, the release of Realtek's
 switch SDK [inferred].
+
+On an S600W-5XGT-1S+, `lsmod` under the stock firmware lists the board's modules alongside the
+SDK's `rtcore`, `rtk`, `rtdrv`, `rtnic` and `inos_ifksdk` [reported][H508]. `rtcore.ko` holds
+the SDK's hardware profiles. Each profile maps the switch ports to their SerDes, PHYs and LEDs,
+and sets each SerDes lane's polarity. A published script rebuilds the profiles from the module
+[reported][H468][H470][H596][HWPTOOL]. The reference unit's `rtcore.ko` is not read.
 
 ## On the network
 
@@ -361,7 +443,17 @@ firmware accepts [reported][H172] are refused.
 
 Sources: [measured, 2026-12-06, 3.18.24][CLI]. A `download` writes the flash, and `write`
 saves the configuration [inferred]. A forum post reports that a patch archive
-fetched with `download patch` runs as root [reported][H523].
+fetched with `download patch` runs as root [reported][H523]. Started from such a patch, the
+SDK's `diag` shell takes input and prints on the console [reported][H468]. On an
+S600W-5XGT-1S+, its `switch get probe-information` and `sys dump hwp all` print the ports,
+their PHYs and the hardware profile [reported][H443][H445] (see
+[the switch ports](hardware-reference.md#switch-ports)).
+
+Under a patch on an S1300WP-8GT-2S+, which Horaco sells as the ZX-SW82TS-L2P, the stock
+`/dev/mtd` nodes do not match the MTD numbers. There `/dev/mtd10` opens `SYSINFO`
+[reported][H523].
+OpenWrt's installer for the F1100W creates its own nodes with `mknod`, by major and minor
+number, before it writes the flash [source][OWPATCH].
 
 > [!CAUTION]
 > **`set` and `download` change what the unit is.** The `set` commands rewrite the unit's
@@ -370,7 +462,7 @@ fetched with `download patch` runs as root [reported][H523].
 
 On older firmware of the S1100W-8XGT-SE and of an ONTi-branded relative, Ctrl+T at the CLI
 opens a diagnostics menu behind a fixed password. Its shell entry gives a Linux shell
-[reported][H174][H454]. On 7.5.5, Ctrl+T opens nothing over SSH or Telnet [measured,
+[consensus][H174][OWS1100W]. On 7.5.5, Ctrl+T opens nothing over SSH or Telnet [measured,
 2026-12-06, 3.18.24][CLI], and Ctrl+T at the console is not measured. Neither 7.5.5's
 privileged mode nor its configuration mode lists a command that opens a shell [measured][CLI].
 
@@ -382,10 +474,21 @@ command such as `cat` [measured, 2026-12-09][BOOT].
 Citation keys:
 
 - `[H<n>]`: post n of the OpenWrt forum thread "Hasivo switches", topic 151758, read
-  2026-12-06 to its last page. Each claim above names the board its post is about.
+  2026-12-06 to its last page. It was read again on 2026-12-09, from a saved copy of posts 1
+  to 646, the last dated 2026-12-07. Each claim above names the board its post is about.
+- `[OWS1100W]`: the message of OpenWrt commit `ed7d62caf27d`, "realtek: add support for
+  Hasivo S1100W-8XGT-SE switch", merged through pull request 17137 on 2025-07-27. Its
+  installation steps report the S1100W-8XGT-SE's U-Boot and CLI.
+- `[OWPATCH]`: OpenWrt `target/linux/realtek/image/hasivo-stock-patch.py`, main branch at
+  commit `b58559f12c67` (2026-12-10). It builds the F1100W's installer for the stock CLI's
+  `download patch`.
+- `[OWENV]`: OpenWrt `target/linux/realtek/base-files/etc/uci-defaults/99_fwenv-store-ethaddr`,
+  main branch at commit `b58559f12c67` (2026-12-10).
+- `[HWPTOOL]`: `parse_hwp.py` in the public repository `mensi/rtl930x_tools` on GitHub.
 
-Captures from the reference unit, kept with its evidence outside this repository. All were
-taken under stock firmware 7.5.5. These were taken over the network on 2026-12-06:
+Captures from the reference unit, kept with its evidence outside this repository. Those of
+2026-12-06 and 2026-12-09 were taken under stock firmware 7.5.5. These were taken over the
+network on 2026-12-06:
 
 - `[CLI]`: SSH and Telnet sessions with the stock CLI. They carry a full `show tech-support`,
   `show version`, `show mqtt`, `show sntp` and `show privilege`. They also carry the command
@@ -407,3 +510,14 @@ These were taken at the console on 2026-12-09:
 - `[DUMP]`: flash read at the U-Boot prompt with `md.b`, each 64 KiB checked against U-Boot's
   own `crc32`. It carries `BDINFO` and `SYSINFO` whole and the first 128 KiB of `LOADER`, with
   the console output of the reads.
+
+These were taken on 2026-12-10, at the U-Boot prompt and with the reference unit running
+OpenWrt from RAM:
+
+- `[IMAGE]`: the whole 32 MiB flash, read partition by partition under OpenWrt, each
+  partition's SHA-256 taken on the board and on the host. It also carries `LOADER`, `JFFS2_CFG`
+  and `JFFS2_LOG` read at the U-Boot prompt with `md.b` at 115200 baud, with the console output
+  of the reads. U-Boot's `crc32` checked each 64 KiB.
+- `[OWBOOT]`: two boots of OpenWrt from RAM. They carry the U-Boot session that loaded each:
+  `rtk network on`, `tftpboot`, `crc32` and `bootm`. They also carry both kernels' logs,
+  console sessions under OpenWrt and the host's link counters.

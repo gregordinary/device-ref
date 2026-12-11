@@ -8,12 +8,16 @@ publication.
 
 The reference unit was measured under its stock firmware 7.5.5: over the network on 2026-12-06,
 and at its console on 2026-12-09. Its boards were photographed with the case open on
-2026-12-09, the PoE board on and off. "The reference unit" below means that unit. Its results
-are `[measured]`. Every other claim is `[source]`, `[consensus]`, `[reported]` or `[inferred]`.
-A claim about another Hasivo board names that board. Related documents:
+2026-12-09, the PoE board on and off. On 2026-12-10 it ran OpenWrt from RAM, and a result
+under that kernel names it: `[measured, 2026-12-10, 6.18.36]`.
+
+"The reference unit" below means that unit. Its results are `[measured]`. Every other claim is
+`[source]`, `[consensus]`, `[reported]` or `[inferred]`. A claim about another Hasivo board
+names that board. Related documents:
 
 - [Stock firmware](stock-firmware.md): the vendor U-Boot, the boot sequence, the flash layout,
   the stock software, its network surface and its CLI
+- [OpenWrt status](openwrt-status.md): what OpenWrt drives on the board
 
 ## Overview
 
@@ -54,6 +58,10 @@ ServeTheHome found the S600W's main board silkscreened `S600WP-5XGT-1S+`. The re
 that the PoE and non-PoE versions share that board [reported][STHW][STHP]. The reviewed
 S600WP-5XGT-1SX-SE has this board's six ports and the same PoE split [reported][STHP].
 
+The non-PoE S600W-5XGT-1S+ carries an STC8G1K08 and a DM2016N, the parts at U23 and U19 here
+[reported][H482]. Its U-Boot names the board model `RTL9303_5x8261BE_2XGE_ZHIHUI`, as the
+reference unit's does [reported][H440].
+
 The factory data carries a serial-number field, empty on the reference unit [measured][CLI].
 
 ## Parts
@@ -64,7 +72,7 @@ The factory data carries a serial-number field, empty on the reference unit [mea
 | Clocks | CPU 800 MHz, LX bus 175 MHz and DDR 600 MHz, as U-Boot reports them [measured][BOOT] |
 | Memory | 256 MiB of DDR3 in one chip. U-Boot reports `256 MB` [measured][BOOT]. The chip's visible marking, `B2G16` and `46F BCK0`, matches Samsung's K4B2G1646F-BCK0, a 2 Gbit ×16 DDR3 part [inferred][PHOTO] |
 | Flash | U10, a Macronix MX25L25645GM2I-08G: a 256 Mbit SPI NOR in a 200-mil SOP-8 [measured][PHOTO]. It answers JEDEC ID `C2 20 19` [measured][BOOT] |
-| 10GBASE-T PHYs | Five, each under its own heatsink beside its own oscillator, `OSC1` to `OSC5` [measured][PHOTO]. Five RTL8261BE [inferred], from U-Boot's board model [measured][UBOOT] |
+| 10GBASE-T PHYs | Five, each under its own heatsink beside its own oscillator, `OSC1` to `OSC5` [measured][PHOTO]. Five RTL8261BE [inferred], from U-Boot's board model [measured][UBOOT]. OpenWrt's driver binds all five as RTL8261BE, and each reports its temperature [measured, 2026-12-10, 6.18.36][OWBOOT] |
 | 10G transformers | Hasivo `HS2406XT` at T4, T6, T8 and T10, and `HS2409XT` at T2 [measured][PHOTO]. Which port each serves is not traced |
 | PoE board | `HS-4Port-2021 V1.01`, above the main board. It carries the PoE controller, four DPAK MOSFETs and 0.25 Ω sense resistors [measured][PHOTO] |
 | PoE controller | Hasivo HS104PTI, a TSSOP-28 on the PoE board [measured][PHOTO] |
@@ -78,7 +86,9 @@ The PoE version leaves the main board's DC input unpopulated [reported][STHP].
 
 The RTL8261BE shares its PHY ID with the RTL8261N [reported].
 [PHY IDs do not tell the RTL8261N from the RTL8261BE](../../an7581/gemtek-w1700k/corrections-and-gotchas.md#phy-ids-do-not-tell-the-rtl8261n-from-the-rtl8261be)
-gives the register that tells them apart.
+gives the register that tells them apart. The reference unit's PHYs read the value that note
+gives the RTL8261N, while OpenWrt's driver names that value the RTL8261BE (see
+[the PHYs](openwrt-status.md#the-phys)).
 
 The stock firmware's application archive carries kernel modules whose names point at further
 parts [measured, 2026-12-09][BOOT]:
@@ -86,11 +96,16 @@ parts [measured, 2026-12-09][BOOT]:
 | Module | Part, by the module's name [inferred] |
 |---|---|
 | `i2c-poe.ko` | The HS104PTI PoE controller, on I2C |
-| `i2c-rtc.ko` | A real-time clock, on I2C |
+| `i2c-rtc.ko` | A real-time clock, on I2C. None is identified on the reference unit, and its clock does not survive a boot (see below) |
 | `i2c-ddm.ko` | The SFP+ module's digital diagnostics, on I2C |
 | `i2c-encyt.ko` | The DM2016 software-protection chip, U19, on I2C |
 | `gpio-atsha.ko` | An Atmel ATSHA authentication chip, on GPIO lines. None is identified in the photographs [measured][PHOTO] |
 | `system_gpio.ko`, `reset.ko` | The board's GPIOs, and the reset button SW2 |
+
+A module does not show that its part is fitted. The non-PoE S600W-5XGT-1S+ loads `i2c_rtc`,
+yet its clock resets to 2022-06-01 at every boot, and it carries no backup battery
+[reported][H508]. The reference unit's clock also reads 2022-06-01 after a boot [measured][CLI].
+On a Horaco ZX-SW82TS-L2P, a PCF8563 RTC does sit on the PoE I2C bus [reported][H459][H464].
 
 ## Headers and switches
 
@@ -108,6 +123,31 @@ parts [measured, 2026-12-09][BOOT]:
 Sources: [measured, 2026-12-09][PHOTO]. The signals on `J1`, `J8` and `J9` are not measured.
 An STC8 loads its firmware over a UART, so `J8` is likely U23's programming port [inferred].
 The function of the reset button under the stock firmware is not measured.
+
+## Buses and GPIOs
+
+Most of the reference unit's buses and GPIOs are not measured. Work on the non-PoE
+S600W-5XGT-1S+ found the following [reported]:
+
+| Function | On the S600W-5XGT-1S+ |
+|---|---|
+| SFP+ I2C | GPIO 7 for SCL and GPIO 6 for SDA. With a 10GBASE-T SFP+ module fitted, it answers at `0x50`, `0x51` and `0x56` [H493][H494][H497] |
+| SFP+ module presence | GPIO 9 [H516] |
+| SFP+ loss of signal and transmit disable | Not found on the SoC's GPIOs [H520] |
+| Reset button | Not found on the SoC's GPIOs [H520] |
+| PoE and encryption I2C | The stock firmware names GPIO 3 for SCL and GPIO 4 for SDA [H484][H485]. No device answers there, nor on GPIO 22 and 23 [H486][H488][H493][H506] |
+| Port LEDs | Three 74HC595 shift registers on the underside of the board [H496] |
+
+On an S1100WP-8GT-SE, the PoE I2C bus takes its pull-ups from the PoE board [reported][H494].
+The S600W-5XGT-1S+ has no PoE board, which would leave that bus silent [inferred]. The
+reference unit has its PoE board (see [parts](#parts)), so the bus is expected to answer here
+[expected]. OpenWrt's S600WP-5GT-2S+ tree drives its HS104 and STC8 over GPIO 23 for SCL and
+GPIO 22 for SDA [source][OWDTS].
+
+On the reference unit, GPIO 5 reads low throughout a press of the reset button and does not
+follow it [measured, 2026-12-10, 6.18.36][OWBOOT]. A proposed OpenWrt tree for the
+S600W-5XGT-1S+ gives the button that GPIO [source][OWPR] (see
+[reset button](openwrt-status.md#reset-button)).
 
 ## Ports
 
@@ -132,6 +172,34 @@ carries the same figure as `set_power` [measured][CLI]. The cap is below the 180
 quotes for the supply [reported][STHP]. The configuration command `perpetual poe` exists
 [measured][CLI]. By its name it keeps PoE up across a reboot [inferred].
 
+### Switch ports
+
+The stock firmware's hardware profile for the board model `RTL9303_5x8261BE_2XGE_ZHIHUI` places
+the ports on the switch as follows. The map comes from a dump of the profile on the non-PoE
+S600W-5XGT-1S+ [reported][H443][H445]. The reference unit's U-Boot names the same board model
+[measured, 2026-12-09][UBOOT], so the map is expected to hold here [inferred].
+
+| Switch port | Medium | SerDes | SMI bus | PHY address |
+|---|---|---|---|---|
+| 0 | Copper | 2 | 0 | 0 |
+| 8 | Copper | 3 | 0 | 16 |
+| 16 | Copper | 4 | 1 | 0 |
+| 20 | Copper | 5 | 1 | 16 |
+| 24 | Copper | 6 | 2 | 0 |
+| 25, 26 and 27 | SerDes | 7, 8 and 9 | None | None |
+| 28 | The CPU port | None | None | None |
+
+The SDK names the copper ports' PHY `RTL8261B/8261N` [reported][H443]. The profile describes
+three SerDes ports, and the board wires one SFP+ cage [reported][H446][H495]. The dump does not
+show the SerDes lanes' polarity, which the stock `rtcore.ko` holds (see
+[the application archive](stock-firmware.md#the-application-archive)).
+
+A proposed OpenWrt tree places `lan1` to `lan5` on switch ports 0, 8, 16, 20 and 24, by the
+PHYs above [source][OWPR]. Under it, front ports 1 to 5 link as `lan1` to `lan5` in order
+[measured, 2026-12-10, 6.18.36][OWBOOT]. So the copper switch ports run in front-panel order
+[inferred]. Which SerDes port reaches the cage, and which CLI name each front port carries,
+are not measured.
+
 ## Console
 
 The console is an RJ45 jack on the front panel. It carries U-Boot and the stock kernel at
@@ -144,8 +212,8 @@ The stock kernel drives the console as `ttyS0`, a 16550A with a `base_baud` of 1
 clock is 172235200 Hz [inferred].
 
 Hasivo's RJ45 console ports carry RS-232 levels through a 3232-type transceiver, wired with
-the Cisco pinout [consensus][H179][H180][H609][H616]. On the reference unit, an RS-232 console
-cable with the Cisco pinout works in both directions [measured, 2026-12-09][BOOT]. Its
+the Cisco pinout [consensus][H15][H136][H179][H180][H616]. On the reference unit, an RS-232
+console cable with the Cisco pinout works in both directions [measured, 2026-12-09][BOOT]. Its
 transceiver is U8, a 3PEAK `3232E`, beside the console jack `PJ1` [measured, 2026-12-09][PHOTO].
 
 > [!CAUTION]
@@ -162,8 +230,9 @@ U-Boot reports 256 MiB of DRAM [measured, 2026-12-09][BOOT]. The kernel reports 
 [measured][CLI], which is that less the kernel's reservations [inferred]. OpenWrt's
 S600WP-5GT-2S+ tree declares 256 MiB, at `0x0` [source][OWDTS]. Its S1100W-8XGT-SE trees
 declare 512 MiB, as 256 MiB at `0x0` and 256 MiB of high memory at `0x20000000`
-[source][OWDTS]. Its F1100W-4SX-4XGT trees come in a `-512mb` variant [source][OWDTS], so
-memory size can differ within one model [inferred].
+[source][OWDTS]. Its F1100W-4SX-4XGT trees come in a `-512mb` variant [source][OWDTS]. Memory
+size follows the board revision within one model: an F1100WP-4SX-4XGT at revision v1.03 has
+256 MiB, and units at v1.02 have 512 MiB [reported][H546][H626].
 
 The flash is a 32 MiB SPI NOR [measured, 2026-12-09][BOOT]. The stock kernel maps it at
 `0xb4000000`, and U-Boot's partition table addresses it from `0xb4000000` to `0xb5ffffff`
@@ -175,7 +244,10 @@ physical address `0x14000000` [inferred]. The partitions are in
 ## OpenWrt
 
 OpenWrt carries no tree for this board at main commit `e4f75793b06b` (2026-12-07)
-[source][OWDTS]. It carries trees for these related Hasivo boards [source][OWDTS]:
+[source][OWDTS]. A pull request proposes one for the non-PoE S600W-5XGT-1S+ [source][OWPR], and
+the reference unit runs it from RAM. What it drives is in the
+[OpenWrt status](openwrt-status.md). OpenWrt carries trees for these related Hasivo boards
+[source][OWDTS]:
 
 | Tree | Board |
 |---|---|
@@ -235,12 +307,17 @@ Citation keys:
 - `[STHW]`: ServeTheHome, "Hasivo S600W-5XGT-1SX-SE A Six Port 10G Switch", 2025-01-03, all
   three pages.
 - `[H<n>]`: post n of the OpenWrt forum thread "Hasivo switches", topic 151758, read
-  2026-12-06 to its last page.
+  2026-12-06 to its last page. It was read again on 2026-12-09, from a saved copy of posts 1
+  to 646, the last dated 2026-12-07.
 - `[DM2016]`: SDMC, DM2016 datasheet, version 2.2, September 2008, read from a copy
   published on Scribd.
+- `[OWPR]`: OpenWrt pull request 22106, at its head commit `f86d152d71`, "realtek: add
+  hasivo,s600w-5xgt-1s+ switch". Its tree is
+  `target/linux/realtek/dts/rtl9303_hasivo_s600w-5xgt-1sp.dts`.
 
-Captures from the reference unit, kept with its evidence outside this repository. All were
-taken under stock firmware 7.5.5. These were taken over the network on 2026-12-06:
+Captures from the reference unit, kept with its evidence outside this repository. Those of
+2026-12-06 and 2026-12-09 were taken under stock firmware 7.5.5. These were taken over the
+network on 2026-12-06:
 
 - `[CLI]`: SSH and Telnet sessions with the stock CLI. They carry a full `show tech-support`,
   `show version`, `show mqtt`, `show sntp` and `show privilege`. They also carry the command
@@ -261,3 +338,8 @@ These were taken at the console on 2026-12-09:
 - `[PHOTO]`: ten photographs of the open case. They show the three boards and close-ups of
   the chip markings and headers. They also show the main board with the PoE board removed,
   and the reset button.
+
+This was taken on 2026-12-10, with the reference unit running OpenWrt from RAM:
+
+- `[OWBOOT]`: two boots of OpenWrt from RAM. They carry the U-Boot session that loaded each,
+  both kernels' logs, console sessions under OpenWrt and the host's link counters.

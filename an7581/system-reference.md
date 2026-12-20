@@ -103,6 +103,24 @@ The `ubi2` build logged 1200 MHz on the same boot chain
 The CPU PLL runs at the multiplier times 50 MHz, halved once for each step of the
 post-divider [source][PMDOMAIN]. At 1200 MHz the multiplier is 24 and the post-divider 0.
 
+The W1700K keeps the vendor's BL31. Its frequency service implements only the calls that
+lower and restore the clock. It ignores the calls that read and set the frequency, and
+returns 0 for them. The `cpu` clock therefore reads 0 Hz, and `cpufreq-dt` does not register
+[reported][CPUFREQPR]. Vendor firmware WXK001-05.00.31.10 carries the same BL31, byte for
+byte [reported][CPUFREQPR].
+
+An OpenWrt pull request, open as of 2026-12-20, adds a fallback to the power-domain driver.
+The driver asks BL31 for the frequency once, as it probes. Where BL31 answers, the driver
+sets the frequency through BL31. Where it does not, the driver programs the CPU PLL itself,
+with the register sequence of newer BL31 releases, and leaves the voltage alone
+[source][CPUFREQPR]. Its author scaled one W1700K from 500 MHz to 1.2 GHz under the
+`ondemand` governor, on Linux 6.18.66 [reported][CPUFREQPR].
+
+Under the fallback, every operating point runs at the voltage the boot chain set [inferred].
+A point above 1200 MHz is then the case the caution below describes. The community builds
+that carry the fallback are listed under
+[community builds](gemtek-w1700k/openwrt-status.md#community-builds).
+
 CoreMark scores 4074 at 1200 MHz, 3395 per GHz [reported][B487].
 
 > [!CAUTION]
@@ -348,6 +366,9 @@ Citation keys:
   the `ubi2` build's lines. The `ubi2` build's own copy is not pinned:
   OpenWRT-fanboy/OpenW1700k's `ubi2` branch at `814759483bbc`, its last commit before the
   build, does not carry these lines.
+- `[CPUFREQPR]`: OpenWrt pull request 27661, "airoha: an7581: add cpufreq fallback for old
+  ATF", opened 2026-12-19 and open as of 2026-12-20. Read: its description, which states the
+  vendor BL31's frequency calls, the fallback and its author's test.
 - `[TEARDOWN]`: hungvu.tech, "Quantum Fiber W1700K teardown, board view, and UART pins",
   2024-10-01: a stock boot log.
 - `[T<n>]`: post n of the OpenWrt forum thread "Quantum Fiber W1700k support", topic 222776,

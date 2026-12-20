@@ -12,7 +12,7 @@ OpenWrt supports the board in its main branch, as `gemtek_w1700k-ubi`, from 2026
 [source][HISTORY]. The 25.12 release branch carries no W1700K device tree [source][TREE].
 Snapshot images are therefore the only official builds.
 
-OpenWrt main supports only the W25N04KV NAND. As of 2026-12-04, a pull request that adds the
+OpenWrt main supports only the W25N04KV NAND. As of 2026-12-20, a pull request that adds the
 W25N04LV to OpenWrt's U-Boot and Linux was open [source][LVPR]. The official chainloader and
 kernel therefore do not read a W25N04LV unit's flash [inferred]. Such a unit runs a
 community build (see [community builds](#community-builds) and
@@ -61,7 +61,7 @@ community builds, not the official snapshot, so they sit in their own section,
 | Wi-Fi transmit power control | Ignored as of 2026-06: the radios transmitted at the table maximum. The driver applies the power table from 2026-10-08, and no W1700K result with it is reported. The wireless scripts apply each band's power to all three bands | [consensus][T3597][T3620][T3622], 2026-06. [source][MT76PWR][WSCRIPTS], 2026-12 | [Regulatory](../../mt7996/wifi-reference.md#regulatory-and-transmit-power) |
 | Two bands carrying traffic in the same direction | Throughput falls to a fraction of one band's | [reported][B463], 2026-09 | |
 | A power-saving client that drops off | All bands stall for about a minute | [reported][B198], 2026-06 | |
-| CPU frequency scaling | Not supported: the driver fails to register, and the CPU runs at 1200 MHz | [consensus][T3453][T4046][B166], 2026-11 | [CPU](../system-reference.md#cpu) |
+| CPU frequency scaling | Not supported: the driver fails to register, and the CPU runs at 1200 MHz. A pull request open on 2026-12-20 adds a fallback that scales it | [consensus][T3453][T4046][B166], 2026-11. [source][CPUFREQPR], 2026-12 | [Operating points](../system-reference.md#operating-points) |
 | EIP93 crypto engine | Works. Slower than the CPU below 512-byte requests and for hashes | [consensus][T3863][B374] | [Crypto](../system-reference.md#crypto) |
 | Inline IPsec engine | Not supported. An RFC driver is posted | [reported][T3571][T3668] | [Crypto](../system-reference.md#crypto) |
 | Fan and hardware monitor | Works, on the vendor fan curve. LuCI's dashboard showed the unfitted `temp2` as a sensor at 127.9 °C until 2026-11-30, when it began skipping faulted channels | [consensus][T3489][B15], [source][BASEFILES]. [consensus][T4088][T4089], [source][LUCIPR], 2026-11 | [Cooling](hardware-reference.md#cooling-and-monitoring) |
@@ -72,7 +72,7 @@ community builds, not the official snapshot, so they sit in their own section,
 The HW2.1 unit that linked on neither 10G port ran an official snapshot of unstated date.
 Its 1G ports worked, and its kernel logged each cable insertion [reported][T4054][T4055]. A
 w1700k/builds image, unnamed, brought up both 10G ports and the 6 GHz radio [reported][T4063].
-As of 2026-11-25, both trees those images build from run the PCS's manual receive calibration
+As of 2026-12-20, both trees those images build from run the PCS's manual receive calibration
 on E2 silicon, which OpenWrt main skips (see
 [PCS and SerDes](../network-reference.md#pcs-and-serdes)) [source][FANBOY][PCSDRV]. The
 calibration is not established as the fix.
@@ -95,20 +95,31 @@ clients on some community builds [reported][B179][B182].
 ## Community builds
 
 These builds were most discussed as of 2026-11-25 [consensus][B527][B530][T4061]. The
-w1700k/builds project publishes them daily, from OpenWRT-fanboy's trees [source][WBUILDS]:
+w1700k/builds project publishes them daily, from OpenWRT-fanboy's trees, and keeps only each
+build's newest release [source][WBUILDS]. The table describes the releases of 2026-12-20.
+All four carry the W25N04LV pull request [source][WBUILDS][LVPR]:
 
 | Build | Base | Differences from the snapshot |
 |---|---|---|
-| `SNAPSHOT` | The official snapshot | Manual PCS receive calibration on E2 silicon. PHY resets released before the MDIO scan. A regulatory database that allows 6 GHz and UNII-4 in the US. The NAND's SPI clock at 33 MHz. W25N04LV support. The official kernel ABI |
-| `ubi2` | Main, rebuilt daily | Bridge flowtable offload, `lan2` link fixes, the regulatory patch, per-interface transmit power, the `performance` CPU governor, more packages |
-| `kernel73`, `kernel74` | Main on Linux 7.3 or 7.4 | The `ubi2` changes, with the upstream AN7581 fixes of those kernels [reported][T4067][T4076] |
-| `-oc` variants | As above | CPU table shifted 200 MHz up at unchanged voltages |
+| `SNAPSHOT` | The official snapshot, Linux 6.18.68 | Manual PCS receive calibration on E2 silicon. PHY resets released before the MDIO scan. A regulatory database that allows 6 GHz and UNII-4 in the US. The NAND's SPI clock at 33 MHz. W25N04LV support. The official kernel ABI, so the snapshot's kernel module packages install |
+| `ubi2` | Main, rebuilt daily, Linux 6.18.68 | Bridge flowtable offload, `lan2` link fixes, the regulatory patch, per-interface transmit power, more packages. CPU frequency scaling on the vendor BL31, under the `performance` governor, with boost points above 1200 MHz |
+| `kernel73`, `kernel74` | Main on Linux 7.3.10 or 7.4-rc7 | The `ubi2` changes, with the upstream AN7581 fixes of those kernels [reported][T4067][T4076]. No official kernel ABI, so the snapshot's kernel module packages do not match [inferred] |
 
-Sources for the table: [source][WBUILDS][FANBOY], except where a row cites a post. Multi-link
-settings in the community builds' LuCI do not survive a reboot [reported][T4063][B531].
+Sources for the table: [source][WBUILDS][FANBOY], except where a cell cites a post or a
+grade. Multi-link settings in the community builds' LuCI do not survive a reboot
+[reported][T4063][B531].
 
-The AN7581's [operating points](../system-reference.md#operating-points) give the panics an
-`-oc` table causes on some units.
+The `ubi2` and kernel builds carry the CPU frequency fallback of an open pull request
+[source][FANBOY][CPUFREQPR] (see
+[operating points](../system-reference.md#operating-points)). Their table runs from 700 to
+1200 MHz in 50 MHz steps. Four boost points follow, from 1250 to 1400 MHz [source][FANBOY].
+The boost points stay off until `cpufreq.settings.boost` is set to 1, which sets the cpufreq
+`boost` switch at boot [source][FANBOY]. The fallback leaves the CPU voltage alone
+[source][CPUFREQPR]. A boost point therefore runs at the voltage the boot chain set for
+1200 MHz [inferred], the condition that panics some units.
+
+The separate `-oc` builds are no longer published [source][WBUILDS]. Their table was shifted
+200 MHz up at unchanged voltages.
 
 ## The reference unit
 
@@ -149,13 +160,20 @@ Citation keys:
 - `[SNAPSHOT]`: downloads.openwrt.org/snapshots/targets/airoha/an7581/, build
   `r38550-ce51f2ff0f` of 2026-11-24: `profiles.json`.
 - `[WBUILDS]`: github.com/w1700k/builds, its `user/*/settings.ini` and the release notes of
-  its 2026-11-25 releases.
+  its 2026-11-25 and 2026-12-20 releases. Its release list, read 2026-12-20, holds one
+  release for each build.
 - `[FANBOY]`: OpenWRT-fanboy/OpenW1700k, branch `snapshot` at commit `a224501855`
   "Reliability and compatibility patches" (2026-11-25), its patches `745` and `746`. The
-  `ubi2` branch carries the same two patches, read 2026-11-25.
+  `ubi2` branch carries the same two patches, read 2026-11-25. Read again at the commits the
+  releases of 2026-12-20 name: `snapshot` at `bd74991b15`, `ubi2` at `e273ff1d61`,
+  `kernel73` at `f1f8490152` and `kernel74` at `438a561146`. Read there: each branch's
+  kernel version files and `an7581.dtsi`'s CPU table. On `ubi2`, also the `cpufreq`
+  configuration and init script that `e273ff1d61` adds.
 - `[LVPR]`: OpenWrt pull request 25532, "airoha: add W25N04LV support", open as of
-  2026-12-04. It carries a U-Boot patch and a Linux patch, each adding the part's ID and
-  geometry.
+  2026-12-20 and last changed 2026-11-28. It carries a U-Boot patch and a Linux patch, each
+  adding the part's ID and geometry.
+- `[CPUFREQPR]`: OpenWrt pull request 27661, "airoha: an7581: add cpufreq fallback for old
+  ATF", opened 2026-12-19 and open as of 2026-12-20. Read: its description.
 - `[KASLRPR]`: OpenWrt pull request 25290, "airoha: enable KASLR on AN7581 and AN7583",
   merged 2026-11-04 as commit `01402f4edd51`. It enables KASLR in the kernel, and the TRNG
   driver in the chainloader, which then supplies the kernel's seed.

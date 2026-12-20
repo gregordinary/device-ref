@@ -9,7 +9,8 @@ publication.
 The reference unit was measured under its stock firmware 7.5.5: over the network on 2026-12-06,
 and at its console on 2026-12-09. Its boards were photographed with the case open on
 2026-12-09, the PoE board on and off. On 2026-12-10 it ran OpenWrt from RAM, and a result
-under that kernel names it: `[measured, 2026-12-10, 6.18.36]`.
+under that kernel names it: `[measured, 2026-12-10, 6.18.36]`. On 2026-12-11 its switch was
+read through the stock kernel's SDK diagnostic shell.
 
 "The reference unit" below means that unit. Its results are `[measured]`. Every other claim is
 `[source]`, `[consensus]`, `[reported]` or `[inferred]`. A claim about another Hasivo board
@@ -68,7 +69,7 @@ The factory data carries a serial-number field, empty on the reference unit [mea
 
 | Part | What is known |
 |---|---|
-| SoC | RTL9303 [inferred]. U-Boot's board model names it [measured][UBOOT], and so does ServeTheHome [reported][STHP][STHW]. U-Boot's banner names the family, `Board: RTL9300` [measured][BOOT]. The SoC sits under a heatsink held by two push pins, and its marking is not read [measured][PHOTO] |
+| SoC | RTL9303. The SoC reports chip ID 9303 and family 9300 to the SDK [measured, 2026-12-11, 3.18.24][DIAG]. U-Boot's board model names it [measured][UBOOT], and so does ServeTheHome [reported][STHP][STHW]. U-Boot's banner names the family, `Board: RTL9300` [measured][BOOT]. The SoC sits under a heatsink held by two push pins, and its marking is not read [measured][PHOTO] |
 | Clocks | CPU 800 MHz, LX bus 175 MHz and DDR 600 MHz, as U-Boot reports them [measured][BOOT] |
 | Memory | 256 MiB of DDR3 in one chip. U-Boot reports `256 MB` [measured][BOOT]. The chip's visible marking, `B2G16` and `46F BCK0`, matches Samsung's K4B2G1646F-BCK0, a 2 Gbit ×16 DDR3 part [inferred][PHOTO] |
 | Flash | U10, a Macronix MX25L25645GM2I-08G: a 256 Mbit SPI NOR in a 200-mil SOP-8 [measured][PHOTO]. It answers JEDEC ID `C2 20 19` [measured][BOOT] |
@@ -178,9 +179,10 @@ measured.
 Sources: [measured][CLI] for the names, types and classes. Hasivo rates the 802.3bt port at
 90 W and the others at 30 W [reported][STHP].
 
-The CLI names each copper port `ge`, although each runs at 10G [measured][CLI]. Every port and
-the VLAN interface report one base MAC address, which the factory data carries
-[measured][CLI].
+The CLI names each copper port `ge`, although each runs at 10G [measured][CLI]. Front ports 4
+and 5 link with each other at 10G, through one cable between them, with auto-negotiation
+complete [measured, 2026-12-11, 3.18.24][DIAG]. Every port and the VLAN interface report one
+base MAC address, which the factory data carries [measured][CLI].
 
 The factory configuration caps PoE at 150 W (`poe max-power 150`), and the factory data
 carries the same figure as `set_power` [measured][CLI]. The cap is below the 180 W Hasivo
@@ -222,8 +224,12 @@ per port [measured, 2026-12-10][FILES]. Read with OpenWrt's names for the bits
 
 A proposed OpenWrt tree places `lan1` to `lan5` on switch ports 0, 8, 16, 20 and 24, by the
 PHYs above [source][OWPR]. Under it, front ports 1 to 5 link as `lan1` to `lan5` in order
-[measured, 2026-12-10, 6.18.36][OWBOOT]. So the copper switch ports run in front-panel order
-[inferred]. Which SerDes port reaches the cage, and which CLI name each front port carries,
+[measured, 2026-12-10, 6.18.36][OWBOOT]. Under the stock kernel's SDK, a cable between front
+ports 4 and 5 links switch ports 20 and 24 [measured, 2026-12-11, 3.18.24][DIAG]. So the copper
+switch ports run in front-panel order [inferred].
+
+The stock CLI names front port 4 `ge1/4` and front port 5 `ge1/5` [measured, 2026-12-11,
+3.18.24][CONSOLE]. The CLI names of front ports 1 to 3, and which SerDes port reaches the cage,
 are not measured.
 
 ## Console
@@ -368,7 +374,7 @@ These were taken at the console on 2026-12-09:
   the chip markings and headers. They also show the main board with the PoE board removed,
   and the reset button.
 
-These come from 2026-12-10:
+These come from 2026-12-10 and 2026-12-11:
 
 - `[OWBOOT]`: two boots of OpenWrt from RAM. They carry the U-Boot session that loaded each,
   both kernels' logs, console sessions under OpenWrt and the host's link counters.
@@ -376,3 +382,7 @@ These come from 2026-12-10:
   carry both stock JFFS2 file systems, the application archive and its kernel modules. They
   also carry the slot 0 kernel with its built-in root file system, and the hardware profiles
   read from that root file system's `rtcore.ko`.
+- `[CONSOLE]`: console sessions under the stock firmware on 2026-12-10 and 2026-12-11, with
+  the stock CLI's interface commands and their output.
+- `[DIAG]`: a session on 2026-12-11 with the stock kernel's SDK diagnostic shell, with a cable
+  between front ports 4 and 5. It carries port dumps, SerDes status and raw register reads.

@@ -5,7 +5,7 @@ vendor U-Boot, the boot sequence, the flash layout, the factory data, the softwa
 surface and the CLI. Board facts are in the [hardware reference](hardware-reference.md).
 
 The reference unit runs firmware 7.5.5, with Linux 3.18.24. It was measured over the network
-on 2026-12-06 and at its console on 2026-12-09 and 2026-12-10. A measurement of the running
+on 2026-12-06 and at its console from 2026-12-09 to 2026-12-11. A measurement of the running
 firmware carries its date and its kernel: `[measured, 2026-12-06, 3.18.24]`. A measurement at
 the U-Boot prompt carries its date: `[measured, 2026-12-09]`. The flash was read whole on
 2026-12-10, at the U-Boot prompt and under OpenWrt booted from RAM.
@@ -43,6 +43,10 @@ boots as it prints `0`, three seconds after `No ethernet found.` [measured, 2026
 
 After Ctrl+C the countdown prints nothing more. When `h` completes the sequence, the board
 prints `0` and the prompt at once [measured, 2026-12-09][WIRE].
+
+The three keys also work sent together, in the same instant as the first tick, `2`. The
+prompt then follows 15 ms after the tick. This worked on both of two boots [measured,
+2026-12-11][DIAG].
 
 > [!CAUTION]
 > **The countdown prints no autoboot banner.** A tool that waits for
@@ -207,11 +211,74 @@ creates `/mnt/debug` [measured, 2026-12-10][FILES]. The saved value is `0` (see
 > **Setting `kerneldebug` writes the flash.** The variable reaches the next boot only through
 > `saveenv`, which rewrites `BDINFO` [inferred]. Read the flash out first.
 
+A shell on the console is also reached without a write to the flash (see
+[a shell in place of the application](#a-shell-in-place-of-the-application)).
+
 The console marks step 7 with `Start to run IFKSDK ...`. Then come `Start to load` lines for the
 PoE, encyt, GPIO, reset, RTC and atsha modules, `Start to run MSTP ...` and
 `Start to run LACP ...` [measured, 2026-12-09][BOOT]. A forum post reports these lines on a
 Horaco switch. It reads them as one OEM's firmware, sold under the Hasivo, Horaco, GoodTop and
 POEPLUS brands [reported][H465].
+
+### A shell in place of the application
+
+U-Boot passes `bootargs` to the kernel. The kernel's built-in command line,
+`console=ttyS0,115200 mem=128M`, does not take effect: the console runs at the 38400 baud
+that `bootargs` names [measured][FILES][BOOT]. The built-in root file system's `/init` is
+BusyBox `init` [measured, 2026-12-10][FILES].
+
+`rdinit=/bin/sh`, added to `bootargs` with `setenv` at the U-Boot prompt, therefore starts a
+shell on the console in place of `init` [measured, 2026-12-11, 3.18.24][DIAG]. `boota`, with
+no index, boots slot 0 with those arguments. The shell is BusyBox `msh`, running as process 1.
+Nothing is mounted and `/etc/rc` does not run, so neither `/mnt` nor the switch application
+is touched. Without `saveenv`, the change lives only in U-Boot's copy of the environment in
+RAM, and the next power-on boots as before [inferred].
+
+In that shell the SDK's modules load in `/etc/rc`'s order, from `/lib/modules/3.18.24/kernel`:
+`rtcore`, `rtk`, `rtnic` and `rtdrv`. Each returns 0 [measured, 2026-12-11, 3.18.24][DIAG].
+`rtcore.ko` names `BDINFO`, which suggests it reads the board model from U-Boot's environment
+itself [inferred][FILES]. With the modules loaded and no application, every switch port is
+administratively disabled. The CPU port is switch port 28 [measured, 2026-12-11,
+3.18.24][DIAG].
+
+### The SDK diagnostic shell
+
+The built-in root file system carries Realtek's SDK diagnostic shell, `/bin/diag`
+[measured, 2026-12-10][FILES]. `/etc/rc` ends with a disabled block that would start it.
+With the SDK's modules loaded, it runs on the console and prompts `RTK.0> ` [measured,
+2026-12-11, 3.18.24][DIAG]. The binary names 2239 command handlers [measured][FILES].
+`terminal set pager length 0` turns its pager off, and a `?` lists what can follow.
+
+These commands read the switch [measured, 2026-12-11, 3.18.24][DIAG]:
+
+| Command | What it reports |
+|---|---|
+| `debug get chip` | The chip ID and the family ID: 9303 and 9300 on the reference unit |
+| `port dump port <ports>` | Each port's admin state, MAC state, link, speed and auto-negotiation |
+| `mib dump counter port <ports>` | A port's interface, Etherlike, RMON and private counters |
+| `debug dump mib counter debug all` | The 85 drop counters, each with its reason |
+| `debug get memory <address> <words>` | Raw 32-bit reads of the switch's registers |
+| `debug dump hsb`, `debug dump hsa` | The parsed header of the last frame, before and after the forwarding lookup |
+| `serdes get <lane> link-status`, `serdes get <lane> rx-sym-err` | A SerDes lane's link and its symbol error counters |
+| `debug get flowctrl used-page-cnt system` | The packet buffer's page use |
+
+These change the switch's state in RAM [measured, 2026-12-11, 3.18.24][DIAG]:
+
+| Command | What it does |
+|---|---|
+| `port set port <ports> state enable` | Enables ports |
+| `port set isolation src-port <port> dst-port <ports>` | Limits the ports a port forwards to |
+| `nic set tag auto port <port>` | Aims the CPU's next frames at one port |
+| `nic set tx-data 0x<hex> <length>` | Sets those frames' bytes, padded with zeros to the length |
+| `nic send packet num <count>` | Sends them |
+| `nic set tx trace start raw-data` | Prints each frame the CPU sends |
+
+The handler list also carries register and table writes, and a flash test,
+`debug flashtest mtd <index>` [measured][FILES]. What the flash test writes is not measured.
+
+> [!CAUTION]
+> **`diag` changes the switch as readily as it reads it.** Its writes take effect at once,
+> with no confirmation. Read the flash out before trying a command whose effect is unknown.
 
 ## Flash layout
 
@@ -435,6 +502,22 @@ file system, not in the archive. `inos_ifksdk` is in the archive [measured, 2026
 The reference unit's `rtcore.ko` carries 52 profiles, and its own profile is in
 [the switch ports](hardware-reference.md#switch-ports) [measured, 2026-12-10][FILES].
 
+### Authentication check
+
+The switch application, `imi`, checks the board's authentication chips as it starts
+[measured, 2026-12-10][FILES]. It reads the ATSHA204 through `/dev/gpio-atsha`, and the DM2016
+through `/dev/i2c-encyt` (see [parts](hardware-reference.md#parts)). It keeps its state in
+`/mnt`, as the files `warm_start`, `authentication_reset` and `lcsha204a` [measured][FILES].
+
+On a failed check the application resets the chip through `/dev/reset-chip`, a limited number
+of times. It then prints `The authentication code is not correct.` and holds the console
+before the login prompt [inferred][FILES].
+
+Every boot of the reference unit captured from 2026-12-09 to 2026-12-11 reached `Username:`,
+with no such message [measured][BOOT][CONSOLE]. The flash image of 2026-12-10 carries none of
+the three state files [measured][IMAGE]. The check therefore passes [inferred]. U-Boot does not
+run it, and neither does a shell started in place of `init`.
+
 ## On the network
 
 ### Default configuration
@@ -518,9 +601,11 @@ firmware accepts [reported][H172] are refused.
 Sources: [measured, 2026-12-06, 3.18.24][CLI]. A `download` writes the flash, and `write`
 saves the configuration [inferred]. A forum post reports that a patch archive
 fetched with `download patch` runs as root [reported][H523]. Started from such a patch, the
-SDK's `diag` shell takes input and prints on the console [reported][H468]. On an
-S600W-5XGT-1S+, its `switch get probe-information` and `sys dump hwp all` print the ports,
-their PHYs and the hardware profile [reported][H443][H445] (see
+SDK's `diag` shell takes input and prints on the console [reported][H468]. On the reference
+unit it runs from the console with no patch (see
+[the SDK diagnostic shell](#the-sdk-diagnostic-shell)). On an S600W-5XGT-1S+, its
+`switch get probe-information` and `sys dump hwp all` print the ports, their PHYs and the
+hardware profile [reported][H443][H445] (see
 [the switch ports](hardware-reference.md#switch-ports)).
 
 Under a patch on an S1300WP-8GT-2S+, which Horaco sells as the ZX-SW82TS-L2P, the stock
@@ -545,6 +630,21 @@ privileged mode nor its configuration mode lists a command that opens a shell [m
 
 The console carries the same CLI behind the same login. At `Switch#` it refuses a shell
 command such as `cat` [measured, 2026-12-09][BOOT].
+
+The privileged mode reports a port's state with these commands [measured, 2026-12-11,
+3.18.24][CONSOLE]:
+
+| Command | What it reports |
+|---|---|
+| `show interface brief` | Each port's state, link, speed and VLAN, and the VLAN interface's address |
+| `show interface statistics <port>` | A port's frame counters in and out, by type and by size, with CRC errors and runts |
+| `show mac address-table` | The learned addresses, each with its VLAN and port |
+| `show cpu-protect` | The frames the CPU received and discarded, by class, with each class's rate limit |
+| `show cable-diag interface <port>` | Each pair's state, with a length for each |
+
+`show cable-diag` takes the keyword `interface` before the port, and refuses a bare port name.
+In user mode, `show interface <port>` prints the port's state with no counters [measured,
+2026-12-10, 3.18.24][CONSOLE].
 
 ## Sources
 
@@ -589,7 +689,7 @@ These were taken at the console on 2026-12-09:
   the console output of the reads.
 
 These were taken on 2026-12-10, at the U-Boot prompt and with the reference unit running
-OpenWrt from RAM:
+OpenWrt from RAM, and on 2026-12-11:
 
 - `[IMAGE]`: the whole 32 MiB flash, read partition by partition under OpenWrt, each
   partition's SHA-256 taken on the board and on the host. It also carries `LOADER`, `JFFS2_CFG`
@@ -601,3 +701,8 @@ OpenWrt from RAM:
 - `[FILES]`: the stock firmware's files, extracted from `[IMAGE]`. They carry both stock JFFS2
   file systems, and the application archive with its modules and scripts. They also carry the
   slot 0 kernel with its built-in root file system, and the strings of `LOADER`'s U-Boot.
+- `[CONSOLE]`: console sessions on 2026-12-10 and 2026-12-11, under U-Boot and the stock
+  firmware. They carry the console logs, and the stock CLI's interface, MAC address table,
+  `cpu-protect` and cable-diagnostic commands with their output.
+- `[DIAG]`: a session on 2026-12-11. It carries the wire logs of two U-Boot interrupts and the
+  console transcript of a boot to a shell with the SDK's `diag` shell.

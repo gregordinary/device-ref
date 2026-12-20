@@ -120,7 +120,7 @@ to it.
 | The EFR32MG21 identity, memory, radio, security, Gecko bootloader, host protocols and coexistence | `efr32mg21/radio-reference.md` |
 | The W1700K's EFR32MG21 wiring, factory firmware and radio environment | `an7581/gemtek-w1700k/hardware-reference.md` |
 | The S600WP-5XGT-1S+ identity, parts, headers and switches, buses and GPIOs, ports, PoE, console, memory, the flash's address window and OpenWrt's related Hasivo trees | `rtl930x/hasivo-s600wp-5xgt-1s-plus/hardware-reference.md` |
-| The S600WP-5XGT-1S+ stock firmware, its vendor U-Boot and environment, the boot sequence, the flash layout, the factory data, the network surface and the CLI | `rtl930x/hasivo-s600wp-5xgt-1s-plus/stock-firmware.md` |
+| The S600WP-5XGT-1S+ stock firmware, its vendor U-Boot and environment, the boot sequence, a shell in place of the application, the SDK diagnostic shell, the flash layout, the factory data, the authentication check, the network surface and the CLI | `rtl930x/hasivo-s600wp-5xgt-1s-plus/stock-firmware.md` |
 | What OpenWrt drives on the S600WP-5XGT-1S+ | `rtl930x/hasivo-s600wp-5xgt-1s-plus/openwrt-status.md` |
 
 ## Publishing constraints

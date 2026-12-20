@@ -28,7 +28,7 @@ It describes no PoE controller and no fan control [source][OWPR].
 Every result below is `[measured]` on the reference unit, on 2026-12-10, under Linux 6.18.36.
 The unit booted an initramfs built from that tree from RAM, through the stock U-Boot, twice
 [measured, 2026-12-10, 6.18.36][OWBOOT]. Nothing was written to its flash. The host on the
-wired side links at 1G at most, so no port was tried at a higher speed.
+wired side links at 1G at most, so no port was tried at a higher speed under OpenWrt.
 
 ## Subsystem status
 

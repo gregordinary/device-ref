@@ -80,10 +80,38 @@ Claims that are true only inside a boundary:
   text says otherwise. Until a reference unit is measured, those documents carry `[source]`,
   `[consensus]` and `[reported]` claims only. A boot log or command output that a community
   poster took on their own unit is `[reported]`, or `[consensus]` when several agree.
-- An RTL930x measurement comes from one board, the Hasivo S600WP-5XGT-1S+, under its stock
-  firmware. A measurement under OpenWrt, booted from RAM, names its kernel. Its parts are
-  read from photographs of its open case. A claim about another Hasivo board names that
-  board.
+- An RTL930x measurement comes from the reference unit of its own folder. Under
+  `rtl930x/hasivo-s600wp-5xgt-1s-plus/` that is one Hasivo S600WP-5XGT-1S+. Its parts are read
+  from photographs of its open case. Under `rtl930x/kt-nos/` it is one 510P-7T1XS, sold by
+  Goodtop as the ZX510P-7T1XS-280 and read with its case closed. Each was measured under its
+  stock firmware. A measurement under OpenWrt names its kernel. A claim about another board
+  names that board.
+
+## White-label boards and revisions
+
+One board can be sold under many brands, and one product can change its parts without a new
+name. The documents keep three levels apart:
+
+| Level | Identified by | Where it is recorded |
+|---|---|---|
+| Board | The vendor's own hardware identity, such as U-Boot's `boardmodel` | One board folder, named for the maker's model without a brand's prefix |
+| Fitted parts | The chip itself, read at run time or from its marking | The board page: a table of units on record, and a section for the part's variants |
+| Product | The brand and the model name | One row in the family page's product table |
+
+Rules for adding to them:
+
+- A new brand of a known board adds a product row. It gets no folder.
+- Each product row states its own basis and grade. The strongest is the hardware identity, read
+  on a unit. A name listed beside another in a source tree is `[source]`, and it does not show
+  that a unit was compared. A match of model names alone is `[inferred]`.
+- A new board folder needs a new hardware identity, or a difference that one device tree cannot
+  serve.
+- A part that varies is recorded with how to tell the variants apart, and with what each one
+  changes. It is tied to the unit it was read on, never to a brand or a date, until several
+  units agree.
+- A numeric board identity names the firmware it was read from. Vendors number their boards
+  independently.
+- The board page's first paragraph names its products, so that a search for either finds it.
 
 ## Surfaces that repeat one claim
 
@@ -122,6 +150,10 @@ to it.
 | The S600WP-5XGT-1S+ identity, parts, headers and switches, buses and GPIOs, ports, PoE, console, memory, the flash's address window and OpenWrt's related Hasivo trees | `rtl930x/hasivo-s600wp-5xgt-1s-plus/hardware-reference.md` |
 | The S600WP-5XGT-1S+ stock firmware, its vendor U-Boot and environment, the boot sequence, a shell in place of the application, the SDK diagnostic shell, the flash layout, the factory data, the authentication check, the network surface and the CLI | `rtl930x/hasivo-s600wp-5xgt-1s-plus/stock-firmware.md` |
 | What OpenWrt drives on the S600WP-5XGT-1S+ | `rtl930x/hasivo-s600wp-5xgt-1s-plus/openwrt-status.md` |
+| Which products share a KT-NOS board, how to identify a board, its hardware profiles, and how the two 7T1XS boards differ | `rtl930x/kt-nos/family-boards.md` |
+| The KT-NOS image, upgrade check, web requests, flash layout, U-Boot environment and PoE firmware images | `rtl930x/kt-nos/stock-firmware.md` |
+| The 510P-7T1XS ports, lane polarity, GPIOs, PoE controllers and their variants, fans, LEDs and console | `rtl930x/kt-nos/510p-7t1xs/hardware-reference.md` |
+| What OpenWrt drives on the 510P-7T1XS, and its installation | `rtl930x/kt-nos/510p-7t1xs/openwrt-status.md` |
 
 ## Publishing constraints
 
@@ -164,7 +196,9 @@ ash, spinel, cpc, cpcd, otbr-agent, ot-ctl, gbl, swd, swo, pti, rtsl, hfxo, ctun
 ser2net, btattach, zigbee2mqtt, j10, mgm210p, rtl930x, rtl9300, rtl9302, rtl9303, hasivo,
 horaco, onti, s600wp, s600w, s1100w, s1100wp, f1100w, f1100wp, f5800w, hs104, stc8, jffs,
 jffs2, mtd6, mtdblock6, oeminfo, zebos, imi, nsm, mstpd, lacpd, snmpd, sshd, lighttpd, sntp,
-snmp, ztp, mqtt, tftp, telnet, gbk, ge1, xe1, sfp, mstp.*
+snmp, ztp, mqtt, tftp, telnet, gbk, ge1, xe1, sfp, mstp, kt-nos, goodtop, lianguo, hrui, sodola,
+mokerlink, boardmodel, modelname, boardid, sysid, rtl8239, rtl8239c, rtl8261, rtl8264b, rtl8231,
+adt7476, uimage, squashfs, usxgmii, lan1, lan8.*
 
 <!-- prose-lint: on -->
 

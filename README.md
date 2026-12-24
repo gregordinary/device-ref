@@ -11,7 +11,8 @@ The tree is ordered by SoC > Family > Board, with a folder of its own for each d
 
 - SoC folders hold the documents that hold for every board on that SoC.
 - Family folders appear only where several boards share documents, e.g., the Veyron Chromebooks.
-- Board folders hold what is true of that board alone.
+- Board folders hold what is true of that board alone. A board sold under several brands has
+  one folder. Its family page lists the products.
 - Chip folders hold what is true of a discrete chip, such as a Wi-Fi chip, on any board that
   carries it.
 
@@ -79,6 +80,17 @@ The tree is ordered by SoC > Family > Board, with a folder of its own for each d
 | [`rtl930x/hasivo-s600wp-5xgt-1s-plus/hardware-reference.md`](rtl930x/hasivo-s600wp-5xgt-1s-plus/hardware-reference.md) | The Hasivo S600WP-5XGT-1S+: identity, parts, headers and switches, buses and GPIOs, ports, PoE, console, memory, the flash's address window and OpenWrt's related trees |
 | [`rtl930x/hasivo-s600wp-5xgt-1s-plus/stock-firmware.md`](rtl930x/hasivo-s600wp-5xgt-1s-plus/stock-firmware.md) | The S600WP-5XGT-1S+ stock firmware: the vendor U-Boot and its environment, the boot sequence, the SDK diagnostic shell, the flash layout, the factory data, the network surface and the CLI |
 | [`rtl930x/hasivo-s600wp-5xgt-1s-plus/openwrt-status.md`](rtl930x/hasivo-s600wp-5xgt-1s-plus/openwrt-status.md) | What OpenWrt drives on the S600WP-5XGT-1S+, per subsystem |
+
+Several brands sell the KT-NOS boards under their own names: Goodtop, Horaco, Lianguo, HRUI,
+Sodola and MokerLink among them. To find a switch by its brand and model, start with
+[the products by board](rtl930x/kt-nos/family-boards.md#products-by-board).
+
+| Document | Subject |
+|---|---|
+| [`rtl930x/kt-nos/family-boards.md`](rtl930x/kt-nos/family-boards.md) | The KT-NOS boards: how to identify one, which products share a board, how the two 7T1XS boards differ, and what varies within one board |
+| [`rtl930x/kt-nos/stock-firmware.md`](rtl930x/kt-nos/stock-firmware.md) | The KT-NOS stock firmware: the image, the upgrade check, the web requests, the flash layout, U-Boot and the PoE firmware images |
+| [`rtl930x/kt-nos/510p-7t1xs/hardware-reference.md`](rtl930x/kt-nos/510p-7t1xs/hardware-reference.md) | The 510P-7T1XS, sold as the Goodtop ZX510P-7T1XS-280 and the MokerLink POE-10G07110GSM: ports, lane polarity, GPIOs, PoE controllers, fans and console |
+| [`rtl930x/kt-nos/510p-7t1xs/openwrt-status.md`](rtl930x/kt-nos/510p-7t1xs/openwrt-status.md) | What OpenWrt drives on the 510P-7T1XS, and how it installs |
 
 ### MT7996
 

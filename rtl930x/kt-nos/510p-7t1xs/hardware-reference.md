@@ -7,9 +7,9 @@ names, and the similar boards it is not, are in [the KT-NOS boards](../family-bo
 
 "The reference unit" below means one ZX510P-7T1XS-280 sold by Goodtop. It was read on 2026-12-24
 through its stock web interface and then under OpenWrt, with its case closed. A result under
-OpenWrt names its kernel. No part marking was read on it. Markings, the board's headers and the
-flash part come from the author of OpenWrt's MokerLink tree, who opened a POE-10G07110GSM. This
-document is not a manufacturer publication. Related documents:
+OpenWrt names its kernel. No part marking was read on it. Markings and the board's headers come
+from the author of OpenWrt's MokerLink tree, who opened a POE-10G07110GSM. This document is not a
+manufacturer publication. Related documents:
 
 - [KT-NOS stock firmware](../stock-firmware.md): the image format, the upgrade check, the flash
   layout, U-Boot and the PoE firmware images
@@ -19,9 +19,9 @@ document is not a manufacturer publication. Related documents:
 
 | Property | Value | Evidence |
 |---|---|---|
-| SoC | Realtek RTL9303, MIPS 34Kc at 800 MHz | [measured][ENV], [source][MKHW] |
-| System memory | 128 MiB | [source][MKHW][OWPR] |
-| Storage | 16 MiB SPI NOR, Winbond W25Q128, JEDEC ID `EF 40 18` | Size [measured][DUMP], part [source][MKHW] |
+| SoC | Realtek RTL9303 revision B, one MIPS 34Kc core with two hardware threads, at 800 MHz | [measured, 6.18.68][PROBE], [source][OWPR] for the clock |
+| System memory | 128 MiB | [measured, 6.18.68][PROBE] |
+| Storage | 16 MiB SPI NOR, Winbond W25Q128, JEDEC ID `EF 40 18` | [measured, 6.18.68][DUMP][PROBE] |
 | Copper ports | Seven 10GBASE-T: three RTL8261BE and one RTL8264B with four ports | [measured, 6.18.68][OWLOG] |
 | SFP+ | One cage, 10G | [measured][WEB][FILES] |
 | PoE | Seven 802.3bt ports, on two RTL8239 controllers | [measured][WEB][FILES][OWLOG] |
@@ -63,7 +63,24 @@ PHYs that bind on the reference unit agree [measured, 2026-12-24][FILES], [sourc
 | 8, SFP+ | 27 | 9 | None | None | None |
 
 The copper ports run USXGMII to their PHYs, and the cage runs 10GBASE-R [measured,
-2026-12-24][FILES].
+2026-12-24][FILES]. A cable moved along the front panel from port 1 to port 7 links as `lan1` to
+`lan7` in order [measured, 2026-12-24, 6.18.68][PROBE].
+
+### PHY identity
+
+The PHYs read as follows over MDIO [measured, 2026-12-24, 6.18.68][PROBE]:
+
+| PHYs | PHY ID, from MMD 1 | MMD 30 register `0x104` |
+|---|---|---|
+| The three RTL8261BE | `0x001c_caf3` | `0x1141` |
+| The RTL8264B | `0x001c_c813` | `0x1001`, read at address 0 |
+
+The RTL8261N shares the first PHY ID. The hardware profile names these three the RTL8261BE. A
+report for the W1700K reads bits 15:11 of register `0x104` as the model, with `0x2` for the
+RTL8261N (see
+[the note on these PHYs](../../../an7581/gemtek-w1700k/corrections-and-gotchas.md#phy-ids-do-not-tell-the-rtl8261n-from-the-rtl8261be)).
+All four chips here carry `0x2` in those bits, the RTL8264B among them. So those bits do not
+separate the models on this board [inferred].
 
 ### Lane polarity
 
@@ -176,6 +193,29 @@ The pairing of the KT-NOS names with the controller's sensors 1 to 3 is by order
 Each PHY also reports its own die temperature, over MDIO [source][MKHW]. The ADT7476's three
 sensors do not read those, so a fan curve on the ADT7476 does not follow them [inferred].
 
+### Chip temperatures at idle
+
+The SoC and the PHYs report their own temperatures to Linux. At idle, with both fans at a duty of
+95 and front port 1 linked at 1G, they read as follows [measured, 2026-12-24,
+6.18.68][TEMP][PROBE]:
+
+| Sensor | Part | First reading | Second reading |
+|---|---|---|---|
+| `cpu_thermal` | The SoC | 51 °C | 52 °C |
+| `realtek_mdio_1:00` | The PHY of front port 1, the linked port | 47 °C | 46 °C |
+| `realtek_mdio_2:00` | The PHY of front port 2 | 35 °C | 34 °C |
+| `realtek_mdio_3:00` | The PHY of front port 3 | 35 °C | 34 °C |
+| `realtek_mdio_0:00` | The RTL8264B, front port 4 | 33 °C | 34 °C |
+| `realtek_mdio_0:01` | The RTL8264B, front port 5 | 34 °C | 34 °C |
+| `realtek_mdio_0:02` | The RTL8264B, front port 6 | 33 °C | 33 °C |
+| `realtek_mdio_0:03` | The RTL8264B, front port 7 | 33 °C | 33 °C |
+| `adt7476`, sensor 1 | The fan controller's CPU sensor | 39 °C | 40 °C |
+
+Each PHY's port follows from its bus and address (see [ports](#ports)). The PHY of a linked port
+runs warmer than that of an idle port [inferred]. Sensor 1 reads 12 °C below the SoC's own
+sensor, so it is not on the SoC's die [inferred]. No temperature is measured under load, or with a
+10G link.
+
 ### Fan outputs
 
 Each fan has its own PWM output, so the two can run at different speeds [measured, 2026-12-24,
@@ -274,3 +314,8 @@ Captures from the reference unit, kept with its evidence outside this repository
   and polarity.
 - `[FAN]`: fan tests under OpenWrt on 2026-12-24. They carry the PWM frequencies, the fan speeds
   with one output raised at a time, and the fan speeds at four duties.
+- `[TEMP]`: the first temperature of every hwmon device, read under OpenWrt on 2026-12-24, in
+  whole degrees. It is the first reading of the temperature table.
+- `[PROBE]`: a hardware report taken under OpenWrt on 2026-12-24. It carries the kernel log, the
+  SoC, memory and flash identities, each PHY's registers, each port's links and counters, the
+  temperatures and the GPIO states.

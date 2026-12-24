@@ -48,8 +48,8 @@ result is the pull request author's, on a MokerLink POE-10G07110GSM:
 |---|---|---|
 | Boot from flash | Works, and survives a power cycle | [measured][OWLOG] |
 | Copper PHYs | All seven bind, three as RTL8261BE and four as RTL8264B | [measured][OWLOG] |
-| Front port 1 at 1G | Links and carries the management connection | [measured][OWLOG] |
-| Front ports 2 to 7 | Not measured on the reference unit. All seven copper ports link at 100M, 1G, 2.5G and 10G | [source][OWPR] |
+| Copper ports at 1G | Each of the seven links and passes traffic, in front-panel order as `lan1` to `lan7` | [measured][PROBE] |
+| Copper ports at other speeds | Not measured on the reference unit. All seven link at 100M, 2.5G and 10G | [source][OWPR] |
 | SFP+ cage | Not measured on the reference unit. It links at 1G and 10G, with modules swapped while running | [source][OWPR] |
 | PoE controller firmware | Both RTL8239C run the 7524-byte image, and load it again after a power cycle | [measured][OWLOG] |
 | PoE power delivery | Not measured with RTL8239C. With RTL8239-VB, 802.3bt class 7 and 802.3at class 4 devices take power | [source][OWPR] |
@@ -78,4 +78,6 @@ Captures from the reference unit, kept with its evidence outside this repository
   and polarity.
 - `[DUMP]`: the whole 16 MiB flash and each partition, read under OpenWrt from RAM on 2026-12-24,
   each file's SHA-256 checked on the host.
+- `[PROBE]`: a hardware report taken under OpenWrt on 2026-12-24, with one cable moved through the
+  seven copper ports in turn.
 - `[FAN]`: fan tests under OpenWrt on 2026-12-24, with the curve's points changed through sysfs.

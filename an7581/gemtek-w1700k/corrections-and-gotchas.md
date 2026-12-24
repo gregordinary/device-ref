@@ -30,7 +30,14 @@ unit with a W25N04LV, was measured on 2026-12-04 (see the
 
 The RTL8261N and RTL8261BE share PHY ID `0x001c_caf3` [reported][T2669]. MMD 30, register
 `0x104`, bits 15:11, tell them apart: `0x2` is the RTL8261N and `0xe` the RTL8261BE
-[reported][T2670]. Read that register before applying a model-specific fix.
+[reported][T2670].
+
+> [!CAUTION]
+> **Do not pick a model-specific fix from that register alone.** On the
+> [510P-7T1XS](../../rtl930x/kt-nos/510p-7t1xs/hardware-reference.md#phy-identity), an RTL9303
+> switch, the same bits read `0x2` on three PHYs that its stock firmware names the RTL8261BE. They
+> read `0x2` on its RTL8264B too [measured, 2026-12-24, 6.18.68]. Confirm the model from the chip's
+> marking.
 
 ### 6 GHz throughput does not depend on WED
 

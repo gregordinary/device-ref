@@ -161,9 +161,9 @@ The stock firmware carries both images (see
 ## Fans and temperatures
 
 The ADT7476 reads two fans and three temperatures, one of its own and two remote. It runs the
-fans at full speed from power-on until software programs it. The stock firmware then holds 50 %,
-and goes to full speed above 65 °C [source][MKHW]. The reference unit at idle reads as follows
-[measured, 2026-12-24][WEB], [measured, 2026-12-24, 6.18.68][OWLOG]:
+fans at full speed from power-on until software programs it [source][MKHW]. The reference unit
+at idle reads as follows, with both at 50 % duty [measured, 2026-12-24][WEB], [measured,
+2026-12-24, 6.18.68][OWLOG]:
 
 | Reading | Under KT-NOS | Under OpenWrt |
 |---|---|---|
@@ -173,6 +173,62 @@ and goes to full speed above 65 °C [source][MKHW]. The reference unit at idle r
 | Chassis and PHY, sensors 2 and 3 | 23.5 °C each | 27.25 °C and 27.75 °C |
 
 The pairing of the KT-NOS names with the controller's sensors 1 to 3 is by order [inferred].
+Each PHY also reports its own die temperature, over MDIO [source][MKHW]. The ADT7476's three
+sensors do not read those, so a fan curve on the ADT7476 does not follow them [inferred].
+
+### Fan outputs
+
+Each fan has its own PWM output, so the two can run at different speeds [measured, 2026-12-24,
+6.18.68][FAN]:
+
+| Output | Drives |
+|---|---|
+| PWM 1 | Fan 1 |
+| PWM 2 | Fan 2 |
+| PWM 3 | Neither fan |
+
+All three outputs run at 35 Hz [measured, 2026-12-24, 6.18.68][FAN].
+
+### Speed against duty
+
+Each row is ten readings, two seconds apart, with the same duty on every output [measured,
+2026-12-24, 6.18.68][FAN]:
+
+| Duty, of 255 | Fan 1 | Fan 2 |
+|---|---|---|
+| 80 (31 %) | 3262 to 3490 rpm | 3128 to 3602 rpm |
+| 95 (37 %) | 3670 to 3821 rpm | 3683 to 3813 rpm |
+| 110 (43 %) | 3941 to 4251 rpm | 3997 to 4199 rpm |
+| 128 (50 %) | 4534 to 4774 rpm | 4448 to 4587 rpm |
+
+At a duty of 80, fan 2 wanders by about 500 rpm while the duty stays constant, and the change is
+audible. A second run of 15 readings gave 3096 to 3600 rpm [measured, 2026-12-24, 6.18.68][FAN].
+From 95 up, neither fan varied by more than 310 rpm. Duties below 80 are not measured.
+
+At idle, sensor 1 read 36.5 °C at a duty of 128 and 37.75 °C at 95. The room temperature was not
+recorded [measured, 2026-12-24, 6.18.68][OWLOG][FAN].
+
+### The stock fan curve
+
+KT-NOS holds 50 % duty, and goes to full speed when the hottest sensor passes 65 °C [measured,
+2026-12-24][FILES], [source][MKHW]. Its fan table has five entries, each a temperature and a duty
+[measured, 2026-12-24][FILES]:
+
+| Above | Duty |
+|---|---|
+| 100 °C | 100 % |
+| 85 °C | 100 % |
+| 65 °C | 100 % |
+| 30 °C | 50 % |
+| End marker, `0xff` | 10 %, never applied |
+
+The firmware sets the 30 °C entry's duty at start-up. After that it applies the first entry that
+the temperature exceeds. When none matches, it leaves the duty as it is [measured,
+2026-12-24][FILES].
+
+The last entry is not a low-speed step. OpenWrt's fan setup for the Horaco ZX510S-7T1XS describes
+a stock duty of 26, which is 10 %, below 30 °C [source][OWFAN]. In KT-NOS 1.1.1.34 that board uses
+this same table [measured, 2026-12-24][FILES].
 
 ## Port LEDs
 
@@ -199,6 +255,8 @@ Citation keys:
 - `[OWPR]`: OpenWrt pull request 26042, at its head commit `2113be865b`, "realtek: rtl930x: add
   support for MokerLink POE-10G07110GSM". Its tree is
   `target/linux/realtek/dts/rtl9303_mokerlink_poe-10g07110gsm.dts`.
+- `[OWFAN]`: OpenWrt `target/linux/realtek/base-files/etc/init.d/hwmon_fancontrol`, main branch
+  at commit `f5545b5f381c` (2026-12-24).
 - `[MKHW]`: `docs/01-hardware.md` in the public repository `rcawston/mokerlink-openwrt` on
   GitHub, at commit `55af60e` (2026-12-22), by the author of `[OWPR]`.
 
@@ -210,7 +268,9 @@ Captures from the reference unit, kept with its evidence outside this repository
 - `[DUMP]`: the whole 16 MiB flash, read under OpenWrt on 2026-12-24.
 - `[FILES]`: the files of the stock KT-NOS 1.1.1.34 image, extracted on 2026-12-24. The hardware
   profile is read from `rtcore.ko` and the board table from `board_conf.ko`. The PoE controllers'
-  detection and firmware load are read from the disassembly of `ski.ko`.
+  detection and firmware load, and the fan control, are read from the disassembly of `ski.ko`.
 - `[OWLOG]`: three boots of OpenWrt on 2026-12-24, one after a power cycle. They carry the PoE
   driver's kernel log, the fan controller's readings and a list of each port's PHY, driver, link
   and polarity.
+- `[FAN]`: fan tests under OpenWrt on 2026-12-24. They carry the PWM frequencies, the fan speeds
+  with one output raised at a time, and the fan speeds at four duties.

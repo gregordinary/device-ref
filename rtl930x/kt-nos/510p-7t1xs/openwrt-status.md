@@ -55,6 +55,7 @@ result is the pull request author's, on a MokerLink POE-10G07110GSM:
 | PoE power delivery | Not measured with RTL8239C. With RTL8239-VB, 802.3bt class 7 and 802.3at class 4 devices take power | [source][OWPR] |
 | PoE LEDs | Dark until the switch driver gains software LED control | [source][OWPR] |
 | Fans | The ADT7476 runs its automatic mode: 50 % duty, rising to full between 64 °C and 66 °C | [measured][OWLOG] |
+| Fan curve | Its duty and temperature points change at run time through the `adt7475` driver's sysfs files (see [fans](hardware-reference.md#fans-and-temperatures)). Each boot sets the default again | [measured][FAN], [source][OWPR] for the boot |
 | Reset button | Works | [source][OWPR] |
 | Flash | Every partition reads. All but `firmware` are read-only | [measured][DUMP], [source][OWPR] |
 
@@ -77,3 +78,4 @@ Captures from the reference unit, kept with its evidence outside this repository
   and polarity.
 - `[DUMP]`: the whole 16 MiB flash and each partition, read under OpenWrt from RAM on 2026-12-24,
   each file's SHA-256 checked on the host.
+- `[FAN]`: fan tests under OpenWrt on 2026-12-24, with the curve's points changed through sysfs.

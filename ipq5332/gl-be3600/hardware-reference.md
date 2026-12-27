@@ -46,12 +46,16 @@ System memory runs from `0x4000_0000` to `0x7fff_ffff` [measured, 5.4.213][STOCK
 > The device tree inside the stock image gives 512 MiB [source][STOCKIMG]. The running kernel sees
 > 1 GiB [measured, 5.4.213][STOCKDT]. U-Boot fills in the installed size [inferred].
 
-The trusted firmware and the radios own these ranges, and the kernel leaves them unmapped
-[source][DTS]:
+The boot firmware, the trusted firmware and the radios own these ranges. The stock kernel leaves
+them unmapped [measured, 5.4.213][STOCKDT], [measured, 5.4.213][STOCK]:
 
 | Address | Size | Owner |
 |---|---|---|
-| `0x4960_0000` | 6 MiB | Trusted applications |
+| `0x49b0_0000` | 6 MiB | Trusted applications |
+| `0x4a10_0000` | 4 MiB | U-Boot |
+| `0x4a50_0000` | 1 MiB | Secondary bootloader |
+| `0x4a60_0000` | 2 MiB | TrustZone |
+| `0x4a80_0000` | 1 MiB | SMEM |
 | `0x4a90_0000` | 41 MiB | Q6 firmware of both radios |
 | `0x4d20_0000` | 1 MiB | On-SoC radio, M3 dump |
 | `0x4d30_0000` | 1 MiB | On-SoC radio, trace buffer |
@@ -61,6 +65,12 @@ The trusted firmware and the radios own these ranges, and the kernel leaves them
 | `0x4ef0_0000` | 1 MiB | QCN6432, trace buffer |
 | `0x4f00_0000` | 5 MiB | QCN6432, calibration database |
 | `0x4fa0_0000` | 18 MiB | Multi-link shared memory |
+
+> [!CAUTION]
+> The community OpenWrt device tree places the trusted applications at `0x4960_0000` instead
+> [source][DTS]. That leaves 5 MiB of their range, `0x49c0_0000` to `0x4a0f_ffff`, in use as system
+> memory [measured, 6.18.55][OWHW]. The device trees in the stock images 4.9.2 and 4.10.3 also give
+> `0x49b0_0000` [source][STOCKIMG]. Reserve that range.
 
 ## Flash
 
@@ -98,9 +108,11 @@ in-band status up to 1G, and 2500BASE-X without it at 2.5G [source][DTS].
 | Board ID | 27 (`0x1b`) | 96 (`0x60`) |
 | Stock board data | `IPQ5332/bdwlan.b1b` | `qcn6432/bdwlan.b0060` |
 | Calibration, in `0:ART` | Offset `0x1000` | Offset `0x1_2800` |
+| Registers | `0x0c00_0000` | `0x19e0_0000`, on PCIe port 1 |
 
 Sources: [measured, 6.18.55][OWPROBE] for the antennas and widths, [measured, 5.4.213][STOCK] for
-the board IDs and files, [source][CALDATA] for the calibration offsets.
+the board IDs and files, [source][CALDATA] for the calibration offsets. The register addresses are
+from [measured, 5.4.213][STOCK].
 
 The stock firmware also ships board data with suffixed names, such as `bdwlanKCT` and
 `bdwlan_2G_HP` [measured, 5.4.213][STOCK]. The reference unit loads the plain files. Whether other
@@ -139,11 +151,16 @@ The stock kernel's pin assignments and the community OpenWrt device tree give th
 | 37 | Touch reset, active low |
 | 39 | Touch interrupt, falling edge |
 | 43 | Screen tearing-effect signal |
+| 47 | QCN6432 PCIe reset, active low |
 | 49 | LAN PHY reset, active low |
 | 51 | WAN PHY reset, active low |
 
-GPIO 47 is driven high and GPIO 48 low with no driver claiming either [measured,
-6.18.55][OWHW]. Their function is not characterized.
+GPIO 47 is the reset of PCIe port 1 in the stock device tree [measured, 5.4.213][STOCKDT]. No Linux
+driver claims it, and it is driven high [measured, 6.18.55][OWHW]. The Q6 firmware releases it when
+it starts the link [inferred].
+
+GPIO 48 is driven low with no driver claiming it [measured, 6.18.55][OWHW]. Its function is not
+characterized.
 
 GPIO 33 and 34 have no hardware I2C function, so the touch bus is bit-banged [source][DTS].
 
@@ -222,14 +239,14 @@ Citation keys:
 - `[CALDATA]`:
   `target/linux/qualcommbe/ipq53xx/base-files/etc/hotplug.d/firmware/12-ath12k-caldata` in the
   same repository and commit as `[DTS]`.
-- `[STOCKIMG]`: the device tree inside GL.iNet's firmware image 4.10.3 for the BE3600, published
-  on GL.iNet's download site.
+- `[STOCKIMG]`: the device trees inside GL.iNet's firmware images 4.9.2 and 4.10.3 for the BE3600,
+  published on GL.iNet's download site. The memory size is from 4.10.3.
 
 Captures from the reference unit, kept with its evidence outside this repository:
 
 - `[STOCK]`: a hardware report taken under the stock firmware 4.8.3 on 2026-12-26. It carries the
-  kernel log, the pin assignments, each PHY's identity and link modes, and the Wi-Fi firmware's
-  start-up messages.
+  kernel log, the address map, the pin assignments, each PHY's identity and link modes, and the
+  Wi-Fi firmware's start-up messages.
 - `[STOCKDT]`: the live device tree of the same firmware.
 - `[OWPROBE]`: a hardware report taken under OpenWrt on 2026-12-26. It carries the kernel log and
   the capabilities of both radios.

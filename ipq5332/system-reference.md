@@ -103,11 +103,15 @@ point [inferred].
 | `0x0b12_0000` | Memory-mapped timer, 24 MHz |
 | `0x0c00_0000` | On-SoC Wi-Fi radio |
 | `0x0d10_0000` | Q6 remote processor |
+| `0x1000_0000` | PCIe port 2 |
+| `0x1800_0000` | PCIe port 1 |
+| `0x2000_0000` | PCIe port 0 |
 | `0x39b0_0000` | Network clock controller |
 | `0x3a00_0000` | Packet processing engine (PPE) |
 | `0x4000_0000` | System memory |
 
-The GIC and timer rows are from [measured, 6.18.55][OWPROBE] and [measured, 5.4.213][STOCKDT].
+The GIC and timer rows are from [measured, 6.18.55][OWPROBE] and [measured, 5.4.213][STOCKDT]. The
+PCIe rows are from [measured, 5.4.213][STOCKDT].
 
 ## Clocks
 
@@ -169,6 +173,73 @@ The QCN6432 is not a PCIe device to the host. Linux reaches it through a registe
 firmware reports over QMI, and takes its interrupts as GICv2m message-signaled interrupts
 [source][DTS]. A PCI listing therefore does not show it.
 
+### The QCN6432's PCIe link
+
+The chip sits on a PCIe port that the Q6 runs, and the host's driver for that port stays off
+[inferred]. The stock device tree disables all three host controllers, and passes one port's number
+and reset GPIO to the Q6 instead [measured, 5.4.213][STOCKDT]:
+
+| Port | Address window | Lanes | Reset GPIO in the stock device tree |
+|---|---|---|---|
+| 0 | `0x2000_0000` | 1 | 38 |
+| 1 | `0x1800_0000` | 2 | 47 |
+| 2 | `0x1000_0000` | 1 | 44 |
+
+On the reference unit the QCN6432 is on port 1. Its registers are 2 MiB at `0x19e0_0000`, inside
+that port's window [measured, 5.4.213][STOCK], [measured, 6.18.55][OWMAP].
+
+> [!CAUTION]
+> Mainline's `ath12k` picks the user domain from the register address. It maps `0x21e0_0000` to user
+> domain 2 and `0x19e0_0000` to user domain 3 [source][LNX]. The reference unit has the second
+> address in user domain 2. On such a board, that table selects the wrong domain [inferred]. The
+> driver needs the domain from another source, such as a device-tree property.
+
+### The boot arguments in SMEM
+
+The host describes the radios to the Q6's root domain in SMEM item 507, before the Q6 starts
+[measured, 5.4.213][STOCKDT], [source][SMEM]. The item is 4 KiB. It starts with a 16-bit version, 2,
+and a 16-bit data length. Records follow, each with a type byte and a length byte [source][SMEM].
+All values are little-endian.
+
+| Type | Length | Contents | Evidence |
+|---|---|---|---|
+| 1 | 5 | One PCIe port, one byte for each field | [measured, 5.4.213][STOCKDT] |
+| 2 | 9 | One user domain: process ID (8 bits), entry address (32 bits), file-backed size (32 bits) | [source][SMEM] |
+
+User domain 1 has process ID 2, and user domain 2 has process ID 3 [source][SMEM].
+
+The stock device tree carries the PCIe record as `boot-args`, with the values 1, 5, 3, 1, 47, 2 and
+0 [measured, 5.4.213][STOCKDT]. The field names below come from the device tree inside Qualcomm's
+1.6 firmware, which carries the same five properties [inferred], [source][FW16]:
+
+| Byte | Field | Reference unit |
+|---|---|---|
+| 0 | Address space ID | 3 |
+| 1 | PCIe port | 1 |
+| 2 | Reset GPIO | 47 |
+| 3 | Security policy | 2 |
+| 4 | Link recovery enable | 0 |
+
+### Firmware load addresses
+
+The firmware images load at fixed addresses, and the reserved memory has to cover them. Release 1.6
+moves every image but `q6_fw0`, and adds `q6_fw4`, which the user domains share [source][FW14],
+[source][FW16], [source][LNX]:
+
+| Image | WLAN.WBE.1.4-01734 | WLAN.WBE.1.6-01342 |
+|---|---|---|
+| `q6_fw0` | `0x4a90_0000`-`0x4ac0_0fff` | `0x4a90_0000`-`0x4aa9_4fff` |
+| `q6_fw1` | `0x4aef_d000`-`0x4b47_9fff` | `0x4acf_d000`-`0x4b1f_8fff` |
+| `q6_fw4` | None | `0x4b2f_d000`-`0x4b67_3fff` |
+| `q6_fw2` | `0x4b4f_d000`-`0x4baf_9fff` | `0x4b68_1000`-`0x4b89_8fff` |
+| `iu_fw`, on-SoC radio | `0x4bd4_0000`-`0x4bd8_aff7` | `0x4c24_0000`-`0x4c28_aff7` |
+| `iu_fw`, QCN6432 | `0x4bd9_4000`-`0x4bde_6ff7` | `0x4c29_4000`-`0x4c2e_7ff7` |
+
+The 1.6 firmware's own device tree gives `q6_fw4` process ID 5 [source][FW16]. Release 1.6 is not
+tried on the reference unit.
+
+### Radio identities
+
 Both radios report these identities [measured, 5.4.213][STOCK]:
 
 | | On-SoC radio | QCN6432 |
@@ -187,6 +258,15 @@ Citation keys:
 
 - `[DTS]`: `ipq5332-gl-be3600.dts`, with its comments, in the public repository
   `SkeLLLa/openwrt-gl-be3600` on GitHub, at commit `07ea85a4d1c4` (2026-12-24).
+- `[FW14]`: the program headers of the files in `files/lib/firmware/ath12k/`, in the same repository
+  and commit as `[DTS]`.
+- `[SMEM]`: the secure WCSS remoteproc driver under `target/linux/qualcommbe/patches-6.18/`, in the
+  same repository and commit as `[DTS]`.
+- `[FW16]`: the program headers of Qualcomm's `WLAN.WBE.1.6-01342` files for the IPQ5332 and the
+  QCN6432, and the device trees inside `qdsp6sw_dtb.mbn`. Published at
+  <https://git.codelinaro.org/clo/ath-firmware/ath12k-firmware>.
+- `[LNX]`: Linux mainline, `drivers/net/wireless/ath/ath12k/`, at commit `a79543c10b20`
+  (2026-12-24).
 - `[C27781]`: OpenWrt pull request 27781, "qualcommbe: ipq53xx: add support for I-O DATA
   WN-7D36QR", its description as of 2026-12-26.
 
@@ -199,3 +279,5 @@ Captures from the reference unit, kept with its evidence outside this repository
   the thermal zones.
 - `[OWHW]`: a second report under the same OpenWrt build. It carries the CPU ID registers, the
   address map, the clock tree and the QFPROM cells.
+- `[OWMAP]`: the kernel's mapping of the QCN6432 registers, from `/proc/vmallocinfo` under the same
+  OpenWrt build.

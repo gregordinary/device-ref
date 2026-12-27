@@ -17,8 +17,22 @@ Two public repositories publish images:
 | `SkeLLLa/openwrt-gl-be3600` | `be3600-20261223.2` (2026-12-24) | The same port on a newer base |
 
 The reference unit runs the plain image of the second, with Linux 6.18.55
-[measured, 2026-12-26][OWPROBE]. The 5 GHz radio depends on an `ath12k` change that is not in
-mainline [source][PORT].
+[measured, 2026-12-26][OWPROBE]. It drives the 5 GHz radio with an `ath12k` change of its own
+[source][PORT].
+
+A third port is open as pull request 10 of `JiaY-shi/openwrt`. It runs release 1.6-01270 of the
+Wi-Fi firmware, where the other two run release 1.4. Its author reports both radios and the WAN port
+working on a GL-BE3600 [reported][J10].
+
+### Mainline support for the 5 GHz radio
+
+Mainline's `ath12k` carries its own QCN6432 support since 2026-11-09, after Linux 7.4 [source][LNX].
+It is not tried on the reference unit. On this board it lacks these parts:
+
+- A secure remoteproc driver that starts the Q6. Mainline carries none for this SoC [source][LNX].
+- The radio nodes in the SoC's device tree [source][LNX].
+- The user domain for this board's register address (see
+  [the PCIe link](../system-reference.md#the-qcn6432s-pcie-link)).
 
 ## Installation
 
@@ -69,6 +83,13 @@ The port's authors report these on their own units [source][PORT]:
 - Units whose stock firmware loads a suffixed board-data file are untested (see
   [Wi-Fi](hardware-reference.md#wi-fi)).
 
+With the 1.6-01270 firmware, the author of pull request 10 reports a start-up race [reported][J10].
+An access point started about 0.3 s after the 5 GHz firmware is ready sends no beacons, and
+`hostapd` still reports it enabled. Starts after 5.3 s and 80 s work.
+
+The port's device tree reserves the wrong range for the trusted applications (see
+[the memory map](hardware-reference.md#memory-map)).
+
 ## Sources
 
 Citation keys:
@@ -79,6 +100,10 @@ Citation keys:
 - `[PORT]`: `README.md` in the public repository `SkeLLLa/openwrt-gl-be3600` on GitHub, as of
   2026-12-26.
 - `[DTS]`: `ipq5332-gl-be3600.dts` in the same repository, at commit `07ea85a4d1c4` (2026-12-24).
+- `[J10]`: pull request 10 of the public repository `JiaY-shi/openwrt` on GitHub, "qualcommbe: add
+  GL.iNet GL-BE3600 (Slate 7) support", at commit `69f1aa75c7b2`, as of 2026-12-26.
+- `[LNX]`: Linux mainline at commit `a79543c10b20` (2026-12-24). The QCN6432 support is complete at
+  commit `ffa3eaf61775`.
 
 Captures from the reference unit, kept with its evidence outside this repository:
 

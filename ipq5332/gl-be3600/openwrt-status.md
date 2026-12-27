@@ -9,20 +9,21 @@ OpenWrt carries no tree for this board at main commit `1e7005674ee9` (2026-12-26
 target has one subtarget, `ipq95xx` [source][OWMAIN]. An open pull request proposes the `ipq53xx`
 subtarget that this SoC needs [source][C23161].
 
-Two public repositories publish images:
+Three public repositories publish images:
 
 | Repository | Release | Relation |
 |---|---|---|
-| `fivefold3/openwrt-gl-be3600` | `v1.0` (2026-09-25) | The first port |
-| `SkeLLLa/openwrt-gl-be3600` | `be3600-20261223.2` (2026-12-24) | The same port on a newer base |
+| [`fivefold3/openwrt-gl-be3600`](https://github.com/fivefold3/openwrt-gl-be3600) | `v1.0` (2026-09-25) | The first port |
+| [`SkeLLLa/openwrt-gl-be3600`](https://github.com/SkeLLLa/openwrt-gl-be3600) | `be3600-20261223.2` (2026-12-24) | The same port on a newer base |
+| [`gregordinary/gl-be3600-firmware`](https://github.com/gregordinary/gl-be3600-firmware) | `v2026.12.27` (2026-12-27) | Patches on the main commit above, with Wi-Fi firmware 1.6-01342 [source][FW] |
 
 The reference unit has run the plain image of the second, with Linux 6.18.55
 [measured, 2026-12-26][OWPROBE]. That image drives the 5 GHz radio with an `ath12k` change of its
 own [source][PORT].
 
-A third port is open as pull request 10 of `JiaY-shi/openwrt`. It runs release 1.6-01270 of the
-Wi-Fi firmware, where the other two run release 1.4. Its author reports both radios and the WAN port
-working on a GL-BE3600 [reported][J10].
+Another port is open as pull request 10 of `JiaY-shi/openwrt`. It runs release 1.6-01270 of the
+Wi-Fi firmware, where the first two in the table run release 1.4. Its author reports both radios and
+the WAN port working on a GL-BE3600 [reported][J10].
 
 ### Mainline support for the 5 GHz radio
 
@@ -121,6 +122,8 @@ Citation keys:
 - `[DTS]`: `ipq5332-gl-be3600.dts` in the same repository, at commit `07ea85a4d1c4` (2026-12-24).
 - `[J10]`: pull request 10 of the public repository `JiaY-shi/openwrt` on GitHub, "qualcommbe: add
   GL.iNet GL-BE3600 (Slate 7) support", at commit `69f1aa75c7b2`, as of 2026-12-26.
+- `[FW]`: `source.conf` and `README.md` in the public repository `gregordinary/gl-be3600-firmware` on
+  GitHub, at tag `v2026.12.27`.
 - `[LNX]`: Linux mainline at commit `a79543c10b20` (2026-12-24). The QCN6432 support is complete at
   commit `ffa3eaf61775`.
 

@@ -80,6 +80,9 @@ Claims that are true only inside a boundary:
   text says otherwise. Until a reference unit is measured, those documents carry `[source]`,
   `[consensus]` and `[reported]` claims only. A boot log or command output that a community
   poster took on their own unit is `[reported]`, or `[consensus]` when several agree.
+- An IPQ5332 or QCN6432 measurement comes from one board, the GL.iNet GL-BE3600, whose chip
+  identifies as the IPQ5312. It was read with its case closed. A claim stated for the SoC rests on
+  that board unless the text says otherwise.
 - An RTL930x measurement comes from the reference unit of its own folder. Under
   `rtl930x/hasivo-s600wp-5xgt-1s-plus/` that is one Hasivo S600WP-5XGT-1S+. Its parts are read
   from photographs of its open case. Under `rtl930x/kt-nos/` it is one 510P-7T1XS, sold by
@@ -144,6 +147,10 @@ to it.
 | The W1700K revisions, parts, ports, radios, console, power and GPIO assignments | `an7581/gemtek-w1700k/hardware-reference.md` |
 | The W1700K vendor U-Boot, vendor bad-block area, flash layouts, chainloader, installer and the stock firmware's network surface | `an7581/gemtek-w1700k/boot-and-flash.md` |
 | What OpenWrt drives on the W1700K | `an7581/gemtek-w1700k/openwrt-status.md` |
+| The IPQ5332 identity, reference design, CPU, operating points, address map, clocks, thermal sensors, shared PCIe and USB PHY, and Wi-Fi attachment | `ipq5332/system-reference.md` |
+| The GL-BE3600 parts, memory map, ports, radios, GPIOs, screen, switch, fan and temperatures | `ipq5332/gl-be3600/hardware-reference.md` |
+| The GL-BE3600 boot firmware versions, U-Boot, flash layout, factory data, firmware image and web recovery | `ipq5332/gl-be3600/boot-and-flash.md` |
+| What OpenWrt drives on the GL-BE3600 | `ipq5332/gl-be3600/openwrt-status.md` |
 | The MT7996 identity, host interface, processors, firmware, eFuse hazard, EEPROM and A-dies | `mt7996/wifi-reference.md` |
 | The EFR32MG21 identity, memory, radio, security, Gecko bootloader, host protocols and coexistence | `efr32mg21/radio-reference.md` |
 | The W1700K's EFR32MG21 wiring, factory firmware and radio environment | `an7581/gemtek-w1700k/hardware-reference.md` |
@@ -198,7 +205,9 @@ horaco, onti, s600wp, s600w, s1100w, s1100wp, f1100w, f1100wp, f5800w, hs104, st
 jffs2, mtd6, mtdblock6, oeminfo, zebos, imi, nsm, mstpd, lacpd, snmpd, sshd, lighttpd, sntp,
 snmp, ztp, mqtt, tftp, telnet, gbk, ge1, xe1, sfp, mstp, kt-nos, goodtop, lianguo, hrui, sodola,
 mokerlink, boardmodel, modelname, boardid, sysid, rtl8239, rtl8239c, rtl8261, rtl8264b, rtl8231,
-adt7476, uimage, squashfs, usxgmii, lan1, lan8.*
+adt7476, uimage, squashfs, usxgmii, lan1, lan8, qualcomm, ipq5332, ipq5312, ipq53xx, ipq95xx,
+qualcommbe, qcn6432, qca8081, ath12k, wiphy, bootipq, qsee, sbl, tme, smem, socinfo, qfprom, tlmm,
+tcsr, blsp, qpic, q6, qmi, gicv2m, slate, be3600, st7789p3, cst816s, noled, rfa-0, rfa-1.*
 
 <!-- prose-lint: on -->
 

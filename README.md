@@ -1,7 +1,8 @@
 # device-ref
 
 Hardware reference for a set of SoCs, board families, boards and discrete chips. The SoCs are
-Rockchip's RK3288, RK3576 and RK3588, the Airoha AN7581 and Realtek's RTL930x switch SoCs.
+Rockchip's RK3288, RK3576 and RK3588, the Airoha AN7581, Qualcomm's IPQ5332 and Realtek's RTL930x
+switch SoCs.
 The discrete chips are the
 MediaTek MT7996 Wi-Fi chip and the Silicon Labs EFR32MG21 radio.
 
@@ -72,6 +73,15 @@ The tree is ordered by SoC > Family > Board, with a folder of its own for each d
 | [`an7581/gemtek-w1700k/boot-and-flash.md`](an7581/gemtek-w1700k/boot-and-flash.md) | The vendor U-Boot, the vendor bad-block area, the stock and OpenWrt flash layouts, the chainloader and the installer |
 | [`an7581/gemtek-w1700k/openwrt-status.md`](an7581/gemtek-w1700k/openwrt-status.md) | What OpenWrt drives on the W1700K, per subsystem |
 | [`an7581/gemtek-w1700k/corrections-and-gotchas.md`](an7581/gemtek-w1700k/corrections-and-gotchas.md) | Misreported W1700K claims, and board traps |
+
+### IPQ5332
+
+| Document | Subject |
+|---|---|
+| [`ipq5332/system-reference.md`](ipq5332/system-reference.md) | Chip identity, the CPU and its operating points, the address map, clocks, thermal sensors, the shared PCIe and USB PHY, and how the Wi-Fi radios attach |
+| [`ipq5332/gl-be3600/hardware-reference.md`](ipq5332/gl-be3600/hardware-reference.md) | The GL.iNet GL-BE3600 (Slate 7): parts, memory map, ports, radios, GPIOs, screen, switch and fan |
+| [`ipq5332/gl-be3600/boot-and-flash.md`](ipq5332/gl-be3600/boot-and-flash.md) | The GL-BE3600 boot chain, U-Boot, the flash layout, the factory data, the firmware image and web recovery |
+| [`ipq5332/gl-be3600/openwrt-status.md`](ipq5332/gl-be3600/openwrt-status.md) | What OpenWrt drives on the GL-BE3600, per subsystem |
 
 ### RTL930x
 

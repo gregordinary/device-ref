@@ -7,8 +7,9 @@ board on this SoC.
 
 "The reference unit" below means one GL.iNet GL-BE3600, whose chip identifies as the IPQ5312. It
 was read on 2026-12-26 with its case closed. A measurement names its kernel: 5.4.213 is GL.iNet's
-stock firmware 4.8.3, and 6.18.55 is a community OpenWrt build. The
-[GL-BE3600 hardware reference](gl-be3600/hardware-reference.md) states the board.
+stock firmware 4.8.3, 6.18.55 is a community OpenWrt build, and 6.18.68 is OpenWrt with Wi-Fi
+firmware 1.6-01342. The [GL-BE3600 hardware reference](gl-be3600/hardware-reference.md) states the
+board.
 
 ## Identity
 
@@ -192,7 +193,8 @@ that port's window [measured, 5.4.213][STOCK], [measured, 6.18.55][OWMAP].
 > Mainline's `ath12k` picks the user domain from the register address. It maps `0x21e0_0000` to user
 > domain 2 and `0x19e0_0000` to user domain 3 [source][LNX]. The reference unit has the second
 > address in user domain 2. On such a board, that table selects the wrong domain [inferred]. The
-> driver needs the domain from another source, such as a device-tree property.
+> driver needs the domain from another source, such as a device-tree property. With user domain 2
+> set that way, the radio starts at `0x19e0_0000` [measured, 6.18.68][OWLOG16].
 
 ### The boot arguments in SMEM
 
@@ -235,8 +237,13 @@ moves every image but `q6_fw0`, and adds `q6_fw4`, which the user domains share 
 | `iu_fw`, on-SoC radio | `0x4bd4_0000`-`0x4bd8_aff7` | `0x4c24_0000`-`0x4c28_aff7` |
 | `iu_fw`, QCN6432 | `0x4bd9_4000`-`0x4bde_6ff7` | `0x4c29_4000`-`0x4c2e_7ff7` |
 
-The 1.6 firmware's own device tree gives `q6_fw4` process ID 5 [source][FW16]. Release 1.6 is not
-tried on the reference unit.
+The 1.6 firmware's own device tree gives `q6_fw4` process ID 5 [source][FW16]. On the reference
+unit, the kernel passes the Q6 three user-domain records for release 1.6: process IDs 2, 3 and 5.
+The third is `q6_fw4`, at `0x4b2f_d000`. The Q6 and both radios then start
+[measured, 6.18.68][OWLOG16].
+
+The QCN6432 reports its firmware version about 0.65 s after the on-SoC radio does
+[measured, 6.18.68][OWLOG16]. Software that configures both radios has to wait for the second.
 
 ### Radio identities
 
@@ -247,6 +254,9 @@ Both radios report these identities [measured, 5.4.213][STOCK]:
 | Wi-Fi `soc_id` | `0x201a_0101` | `0x4023_2110` |
 | Chip family | `0xb` | `0xb` |
 | Firmware | WLAN.WBE.1.4, `0x1402_06c6` | WLAN.WBE.1.4, `0x1402_06c6` |
+
+Release 1.6-01342 reports `0x1608_053e` on both radios, with the same `soc_id` and chip family
+[measured, 6.18.68][OWLOG16].
 
 The radio firmware does not know its board ID. It reports `0xffff_ffff` for the on-SoC radio and
 `0xff` for the QCN6432 [measured, 5.4.213][STOCK]. The device tree supplies both IDs
@@ -281,3 +291,5 @@ Captures from the reference unit, kept with its evidence outside this repository
   address map, the clock tree and the QFPROM cells.
 - `[OWMAP]`: the kernel's mapping of the QCN6432 registers, from `/proc/vmallocinfo` under the same
   OpenWrt build.
+- `[OWLOG16]`: the kernel logs of two starts under OpenWrt with Linux 6.18.68 and Wi-Fi firmware
+  `WLAN.WBE.1.6-01342`, taken on 2026-12-26.

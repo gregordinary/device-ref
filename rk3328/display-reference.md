@@ -64,6 +64,10 @@ The effect on the processor is large. Filling a 1 MiB buffer, repeatedly, ran at
 Turning the display back on brought the rate back to 286 MB/s. Work that stays in the caches is
 not affected: a 16 KiB buffer fills at 2.3 GB/s with the 4K60 mode on.
 
+These rates are at 333 MHz. At
+[798 MHz](system-reference.md#memory-clock-and-bandwidth) the theoretical peak is 6.38 GB/s, and
+4K60 reads less than a third of it. The rate left to the processor there is not measured.
+
 A 1080p mode reads a quarter as much as 4K60. Its effect on the processor is not measured. The
 kernel's `video=` option selects a console mode, as in `video=HDMI-A-1:1920x1080@60`
 [source][LINUX].

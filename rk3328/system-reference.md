@@ -89,8 +89,27 @@ The display takes its share first. [A 4K60 mode](display-reference.md#the-bandwi
 leaves the processor about a tenth of that rate at 333 MHz.
 
 A faster clock from the start needs a different memory setup. u-boot's own TPL has LPDDR3
-settings for 800 MHz, which two RK3328 boards use [source][UBOOT]. Whether a given board is
-stable there depends on its memory and its logic voltage, and is not measured.
+settings for 800 MHz, which two RK3328 boards use [source][UBOOT]. The memory then runs at
+798 MHz, because the TPL rounds the PLL to a multiple of 12 MHz [source][UBOOT]. Linux reports the
+PLL at 1,596 MHz [measured, 2026-12-28, 7.4.0][LOG].
+
+One board with LPDDR3 ran at both clocks, with the display off [measured, 2026-12-28, 7.4.0]
+[LOG]:
+
+| Test, one thread | 333 MHz, rkbin | 798 MHz, u-boot TPL |
+|---|---|---|
+| Fill | 2.40 GB/s | 5.68 GB/s |
+| Copy | 0.65 GB/s | 1.17 to 1.40 GB/s |
+| Read | 1.43 GB/s | 2.79 GB/s |
+| Random read latency | 272 ns | 173 ns |
+
+The bandwidth tests use 64 MiB buffers and keep the best of eight passes. The 2.7 GB/s above comes
+from another test, so do not compare the two. Copy varied from run to run at 798 MHz. The other
+figures stayed within 2%.
+
+Whether a given board is stable at 798 MHz depends on its memory and its logic voltage. The
+[EAIDK-310 page](eaidk-310/hardware-reference.md#memory-at-798-mhz) has the stability tests of
+that board.
 
 ## Address map
 
@@ -186,8 +205,9 @@ Citation keys:
 - `[IODOMAIN]`: Linux `drivers/soc/rockchip/io-domain.c` at tag `v7.4`
   (`soc_data_rk3328`, `rk3328_iodomain_init`).
 - `[UBOOT]`: u-boot at tag `v2026.10`: `arch/arm/mach-rockchip/board.c`
-  (`rockchip_setup_macaddr`), `boot/fdt_support.c` (`fdt_fixup_ethernet`), `tools/rkcommon.c`
-  and `arch/arm/dts/rk3328-sdram-lpddr3-1600.dtsi`, with the files that include it.
+  (`rockchip_setup_macaddr`), `boot/fdt_support.c` (`fdt_fixup_ethernet`), `tools/rkcommon.c`,
+  `arch/arm/dts/rk3328-sdram-lpddr3-1600.dtsi`, with the files that include it, and
+  `drivers/ram/rockchip/sdram_rk3328.c` (`rkclk_set_dpll`).
 - `[TFA]`: Trusted Firmware-A at tag `v2.16.0`, `plat/rockchip/rk3328`.
 - `[LOG]`: serial console and shell captures of the reference EAIDK-310 under Linux 7.4.0,
   2026-12-28, kept outside this repository.

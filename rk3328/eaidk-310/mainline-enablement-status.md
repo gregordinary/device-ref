@@ -32,7 +32,7 @@ without a network cable, so most cells are not recorded.
 | Video decode | Not recorded | `rkvdec` and `hantro` bind. No decode run | [measured, 2026-12-28, 7.4.0][LOG] | [Video decoders](../video-reference.md#video-decoders) |
 | GPU | Not recorded | `lima` binds. No workload run | [measured, 2026-12-28, 7.4.0][LOG] | [GPU](../video-reference.md#gpu) |
 | Video encode | Not recorded | Absent | [source] | [Encode](../video-reference.md#encode) |
-| DRAM clock scaling | Enabled in the factory tree [source][VDTS] | Absent | [source] | [Memory clock](../system-reference.md#memory-clock-and-bandwidth) |
+| DRAM clock scaling | Enabled in the factory tree [source][VDTS] | Absent. The boot firmware sets a fixed clock, [333 or 798 MHz](hardware-reference.md#memory-at-798-mhz) | [source] | [Memory clock](../system-reference.md#memory-clock-and-bandwidth) |
 | Power-off | Not recorded | Works | [measured, 2026-12-28, 7.4.0][LOG] | None |
 | Suspend | Not recorded | Not tested | None | None |
 

@@ -94,6 +94,40 @@ The rkbin DDR setup reports LPDDR3 at 333 MHz, 32 bits wide, one chip select, 10
 device tree enables the vendor kernel's [memory clock driver](../system-reference.md#memory-clock-and-bandwidth)
 [source][SCH][VDTS]. The clock that the factory system reaches is not on record.
 
+### Memory at 798 MHz
+
+The reference unit also runs its memory at 798 MHz, with
+[u-boot's own TPL](../boot-firmware.md#using-u-boots-own-tpl) in place of the rkbin DDR setup.
+It started from eMMC after a restart, and once after its power was unplugged. Linux saw the same
+amount of memory as at 333 MHz [measured, 2026-12-28, 7.4.0][LOG].
+
+The logic rail, `VDD_LOG`, read 1.075 V under Linux with the memory at 333 MHz [measured,
+2026-12-28, 7.4.0][LOG]. That is also the voltage in the vendor kernel's
+[table](../system-reference.md#memory-clock-and-bandwidth) for 786 and 800 MHz. The rail was not
+read at 798 MHz.
+
+Four copies of `memtester` ran at once, and none reported an error [measured, 2026-12-28, 7.4.0]
+[LOG]. The board lay in open air with no heatsink:
+
+| Clock | Memory per copy | Fan | Duration | SoC temperature |
+|---|---|---|---|---|
+| 333 MHz | 16 MiB | No | 90 s, one pass | 56 °C at the end |
+| 798 MHz | 16 MiB | No | 48 s, one pass | 63 °C at the end |
+| 798 MHz | 170 MiB | Added during the run | 1,006 s, two passes | 66 °C before the fan, 52 °C at the end |
+| 798 MHz | 170 MiB | No | 528 s, first pass not finished | 37 °C at the start, 80 °C at the end |
+
+The last test stopped itself at its own limit of 80 °C, with the CPU still at 1,296 MHz. It was not
+repeated at 333 MHz, so the share of the heat that the faster memory adds is not known. The sensor
+is in the SoC, and does not show the temperature of the memory package.
+
+These tests cover one unit, for less than half an hour at 798 MHz. They do not show that every
+board is stable at this clock.
+
+The [system reference](../system-reference.md#memory-clock-and-bandwidth) has the bandwidth at both
+clocks.
+
+### Memory map
+
 Linux on one unit sees memory from `0x00200000` to `0x3fffffff` [reported][YJDWBJ].
 
 ## microSD
@@ -358,7 +392,8 @@ a loader first: the BootROM starts that instead of USB [measured, 2026-12-28][LO
 - UHS modes on the microSD slot.
 - Audible sound under mainline.
 - A SuperSpeed device in the USB 3.0 port under mainline.
-- The memory above 333 MHz.
+- The memory at 798 MHz for longer than 17 minutes, or on a second unit.
+- The memory bandwidth left at 798 MHz with a 4K60 display.
 
 ## Sources
 
@@ -372,8 +407,8 @@ Citation keys:
   partition table, u-boot's environment and the root filesystem. SHA-256 of the V1.2.0
   archive starts with `eaffc9f9`.
 - `[LOG]`: serial console and shell captures of the reference unit, 2026-12-28. They hold starts
-  of its factory firmware, three starts of u-boot 2026.10 and Linux 7.4.0 from a card, and one from
-  the eMMC. They are kept outside this repository.
+  of its factory firmware, and of u-boot 2026.10 and Linux 7.4.0 from a card and from the eMMC. The
+  eMMC starts include some with the memory at 798 MHz. They are kept outside this repository.
 - `[LINUX]`: Linux at tag `v7.4`: `arch/arm64/boot/dts/rockchip`,
   `Documentation/devicetree/bindings/arm/rockchip.yaml` and `drivers/clk/clk-rk808.c`.
 - `[LJJ13]`: github.com/ljj13/EAIDK-310 at commit `cd68a7a`.

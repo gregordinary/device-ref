@@ -78,7 +78,26 @@ A vendor loader names its own line in its text. An RK3228H board that ships with
 `rk322xh_ddr` loader is best served by the same line at the same frequency [inferred].
 
 u-boot's own TPL is the alternative. It carries LPDDR3, DDR3 and DDR4 timings, and picks one
-set at build time through the board's device tree [source][UBOOT].
+set at build time through the board's device tree [source][UBOOT]. The LPDDR3 sets are for 333 and
+800 MHz. The rkbin files stop at 400 MHz.
+
+### Using u-boot's own TPL
+
+`generic-rk3328_defconfig` builds with u-boot's TPL after two changes:
+
+1. Include `rk3328-sdram-lpddr3-1600.dtsi` in `rk3328-generic-u-boot.dtsi`, after
+   `rk3328-u-boot.dtsi`. This is the 800 MHz set.
+2. Turn off `CONFIG_ROCKCHIP_EXTERNAL_TPL`, and turn on `CONFIG_TPL_DM`,
+   `CONFIG_TPL_OF_CONTROL`, `CONFIG_TPL_OF_PLATDATA`, `CONFIG_TPL_RAM`, `CONFIG_TPL_SYSCON` and
+   `CONFIG_TPL_TINY_MEMSET`. `rock64-rk3328_defconfig` sets the same options [source][UBOOT].
+
+The result starts an RK3228H with 1 GB of LPDDR3 from eMMC, with the same rkbin BL31
+[measured, 2026-12-28][LOG]. Only the first loader changes: it was written alone, in front of an
+existing `u-boot.itb`. The [system reference](system-reference.md#memory-clock-and-bandwidth) has
+the speeds.
+
+A board whose memory cannot run at the chosen clock does not start [inferred]. Have a card with a
+working loader ready before writing the eMMC.
 
 ## Mainline u-boot targets
 
@@ -105,7 +124,7 @@ Citation keys:
 
 - `[UBOOT]`: u-boot at tag `v2026.10`: `arch/arm/mach-rockchip/rk3328/rk3328.c`
   (`boot_devices`), `arch/arm/dts/rk3328-u-boot.dtsi`, `arch/arm/dts/rk3328-generic.dts`, the
-  `rk3328-sdram-*.dtsi` files, `configs/generic-rk3328_defconfig`,
+  `rk3328-sdram-*.dtsi` files, `configs/generic-rk3328_defconfig`, `configs/rock64-rk3328_defconfig`,
   `include/configs/rockchip-common.h` (`BOOT_TARGETS`) and `tools/rkcommon.c`.
 - `[RKBIN]`: github.com/rockchip-linux/rkbin at commit `3e288fe`: `bin/rk33` and
   `RKTRUST/RK3328TRUST.ini`.

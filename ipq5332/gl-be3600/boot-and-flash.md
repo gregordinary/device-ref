@@ -160,8 +160,8 @@ closed. The reference unit took an OpenWrt factory image through it
 7. Open the router's address from the guide in a browser. The page title is `FIRMWARE UPDATE`.
 8. Select a factory image for the GL-BE3600 and start the update.
 
-A stock image installed the same way returns the board to GL.iNet's firmware [source][GLREC]. That
-return is not tried on the reference unit.
+A stock image installed the same way returns the board to GL.iNet's firmware
+[measured, 2026-12-28][RECOVERY].
 
 > [!CAUTION]
 > The same server carries `/uboot.html` and `/art.html`, which overwrite the bootloader and the
@@ -191,4 +191,5 @@ Captures from the reference unit, kept with its evidence outside this repository
   SHA-256 checked against the router. Partitions 0 to 14 were compared again under OpenWrt.
 - `[OWPROBE]`: a hardware report taken under OpenWrt on 2026-12-26. It carries the kernel log, the
   partition table and the UBI volumes.
-- `[RECOVERY]`: the U-Boot firmware page and an installation through it, on 2026-12-26.
+- `[RECOVERY]`: the U-Boot firmware page and installations through it: OpenWrt on 2026-12-26, then
+  GL.iNet's 4.10.3 and OpenWrt again on 2026-12-28.

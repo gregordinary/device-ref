@@ -73,7 +73,9 @@ There is no power key. The board starts when 5 V arrives.
 Both are the schematic's parts [source][SCH]. The reference unit's eMMC names itself `HBD08G`,
 not the Samsung part [measured, 2026-12-28][LOG]. One community unit reports the same name
 [reported][LJJ13]. It runs in HS200 mode under the factory kernel [measured, 2026-12-28,
-4.4.167][LOG].
+4.4.167][LOG], and under mainline: 150 MHz, 8 bits wide, 1.8 V signalling [measured,
+2026-12-28, 7.4.0][LOG]. Mainline logs `Data timeout, state 3` once or twice while it sets the
+eMMC up, and the eMMC then works [measured, 2026-12-28, 7.4.0][LOG].
 
 The rkbin DDR setup reports LPDDR3 at 333 MHz, 32 bits wide, one chip select, 1024 MB
 [measured, 2026-12-28][LOG].
@@ -121,6 +123,9 @@ are GPIOs, active high:
 The PHY's own LED outputs are not used. Gpio2 PD0 and PD1, where mainline puts them by default,
 are `i2c0` on the 40-pin header.
 
+The port gets an address by DHCP and reaches the internet under mainline [measured, 2026-12-28,
+7.4.0][LOG]. Throughput is not measured.
+
 ## USB
 
 | Port | Controller | VBUS |
@@ -128,6 +133,9 @@ are `i2c0` on the 40-pin header.
 | Micro-USB | DWC2 OTG | The board's 5 V input, tied to `VCC_SYS` |
 | Three USB 2.0 type A | EHCI and OHCI, through a GL850G hub | `VCC_HOST_5V`, always on |
 | USB 3.0 type A | DWC3 | `VCC_USB30_5V`, enabled by gpio0 PA0, active high |
+
+The hub enumerates at 480 Mb/s under mainline. Full-speed input devices work behind it and in
+the USB 3.0 port [measured, 2026-12-28, 7.4.0][LOG].
 
 The wiring is [source][SCH]. The micro-USB port can only act as a device, because its VBUS is
 the board's supply. It carries maskrom and rockusb.
@@ -186,6 +194,9 @@ answers over its UART, as BCM4345C0. Neither had its firmware file, so neither g
 
 HDMI is wired in full, with DDC, hot-plug detect and CEC [source][SCH]. The connector's 5 V
 comes from `VCC_SYS` through a diode, and has no switch.
+
+Mainline drives a 4K monitor at 3840x2160 and 60 Hz, with a 594 MHz pixel clock, and reads its
+EDID [measured, 2026-12-28, 7.4.0][LOG].
 
 ## Audio
 
@@ -293,9 +304,9 @@ a loader first: the BootROM starts that instead of USB [measured, 2026-12-28][LO
 
 ## Not verified
 
-- UHS modes on the microSD slot, and the eMMC's bus mode under mainline.
-- Ethernet, HDMI and sound under mainline.
-- A device in the USB 3.0 port under mainline. The controller itself registers.
+- UHS modes on the microSD slot.
+- Audible sound under mainline. Both sound cards register and accept a stream.
+- A SuperSpeed device in the USB 3.0 port under mainline.
 
 ## Sources
 
@@ -308,9 +319,9 @@ Citation keys:
 - `[FW]`: the vendor's Fedora 28 images V1.1.4, V1.1.5 and V1.2.0, inspected: the loader, the
   partition table, u-boot's environment and the root filesystem. SHA-256 of the V1.2.0
   archive starts with `eaffc9f9`.
-- `[LOG]`: a serial console capture of the reference unit, 2026-12-28. It holds a start of its factory
-  firmware, then a start of u-boot 2026.10 and Linux 7.4.0 from a card. It is kept outside
-  this repository.
+- `[LOG]`: serial console captures of the reference unit, 2026-12-28. They hold a start of its
+  factory firmware and three starts of u-boot 2026.10 and Linux 7.4.0 from a card. They are kept
+  outside this repository.
 - `[LINUX]`: Linux at tag `v7.4`: `arch/arm64/boot/dts/rockchip`,
   `Documentation/devicetree/bindings/arm/rockchip.yaml` and `drivers/clk/clk-rk808.c`.
 - `[LJJ13]`: github.com/ljj13/EAIDK-310 at commit `cd68a7a`.

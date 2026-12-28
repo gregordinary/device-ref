@@ -63,6 +63,13 @@ starts its factory system instead [measured, 2026-12-28][LOG].
 [Hold Maskrom through reset](hardware-reference.md#starting-from-a-card-with-the-emmc-in-place)
 to start the card. The first lines of the serial console show which loader ran.
 
+### A 4K monitor slows the whole board
+
+A console at 3840x2160 and 60 Hz leaves the processor about a tenth of its memory bandwidth
+[measured, 2026-12-28, 7.4.0][LOG]. Linux chooses that mode by itself on a 4K monitor. Turn the
+display off before measuring anything, or select a smaller mode.
+[The cost of 4K](../display-reference.md#the-bandwidth-cost-of-4k) has the figures.
+
 ### Bluetooth waits for the RK805 clock
 
 A tree that takes the module's 32 kHz clock from the RK805 needs `CONFIG_COMMON_CLK_RK808`.
@@ -82,7 +89,7 @@ Citation keys:
 - `[SCH]`: the board schematic, `EAIDK310_MAINBOARD` V0.1, 2019-05-08, from the vendor's
   download package.
 - `[VDTS]`: `rk3228h-eaidk.dtsi`, from the vendor's 4.4.167 kernel source package.
-- `[LOG]`: a serial console capture of the reference unit, 2026-12-28, kept outside this
+- `[LOG]`: serial console and shell captures of the reference unit, 2026-12-28, kept outside this
   repository.
 - `[LINUX]`: Linux at tag `v7.4`: `arch/arm64/boot/dts/rockchip/rk3328.dtsi` and
   `arch/arm64/configs/defconfig`.

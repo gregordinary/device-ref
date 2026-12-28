@@ -144,9 +144,12 @@ to it.
 | The Veyron boot chain, the payload budget, the factory eMMC layout | `rk3288/veyron/boot-chain.md` |
 | The Veyron initramfs driver chains and the panic timeout | `rk3288/veyron/white-screen.md` |
 | The RK3288 VOP and HDMI ceilings | `rk3288/display-reference.md` |
-| The RK3328 and RK3228H identity, CPU, address map, I/O domains, Ethernet, USB and media blocks | `rk3328/system-reference.md` |
+| The RK3328 and RK3228H identity, CPU, memory clock and bandwidth, address map, I/O domains, Ethernet, USB and temperature | `rk3328/system-reference.md` |
+| The RK3328 display controller, HDMI limits and the bandwidth cost of 4K | `rk3328/display-reference.md` |
+| RK3328 decode and GPU | `rk3328/video-reference.md` |
 | The RK3328 boot order, boot chains and rkbin files | `rk3328/boot-firmware.md` |
 | The EAIDK-310 parts, power, ports, pins, header, console and factory firmware | `rk3328/eaidk-310/hardware-reference.md` |
+| What mainline drives on the EAIDK-310, and its kernel messages | `rk3328/eaidk-310/mainline-enablement-status.md` |
 | The AN7581 CPU, operating points, boot security, address map, UARTs, pin mux, PCIe, thermal and crypto | `an7581/system-reference.md` |
 | The AN7581 GDMs, QDMA, switch, PCS blocks, PPE, NPU and network errata | `an7581/network-reference.md` |
 | The W1700K revisions, parts, ports, radios, console, power and GPIO assignments | `an7581/gemtek-w1700k/hardware-reference.md` |

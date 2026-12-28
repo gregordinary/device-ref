@@ -38,10 +38,13 @@ The RK3328 documents also cover the RK3228H, which software treats as the same S
 
 | Document | Subject |
 |---|---|
-| [`rk3328/system-reference.md`](rk3328/system-reference.md) | Chip identity, the CPU and its operating points, the address map, I/O domains, Ethernet, USB and the media blocks |
+| [`rk3328/system-reference.md`](rk3328/system-reference.md) | Chip identity, the CPU and its operating points, the memory clock and bandwidth, the address map, I/O domains, Ethernet, USB and temperature |
 | [`rk3328/boot-firmware.md`](rk3328/boot-firmware.md) | The boot order, the vendor and mainline boot chains, and the rkbin files |
+| [`rk3328/display-reference.md`](rk3328/display-reference.md) | The display controller, the HDMI limits, and what a 4K mode costs in memory bandwidth |
+| [`rk3328/video-reference.md`](rk3328/video-reference.md) | The video decoders and their limits, and the GPU |
 | [`rk3328/eaidk-310/hardware-reference.md`](rk3328/eaidk-310/hardware-reference.md) | The OPEN AI LAB EAIDK-310: parts, power, ports, pins, header, console and factory firmware |
 | [`rk3328/eaidk-310/corrections-and-gotchas.md`](rk3328/eaidk-310/corrections-and-gotchas.md) | Published EAIDK-310 device-tree values that are wrong, and board traps |
+| [`rk3328/eaidk-310/mainline-enablement-status.md`](rk3328/eaidk-310/mainline-enablement-status.md) | What mainline Linux drives on the EAIDK-310, one row per subsystem |
 
 ### RK3576
 

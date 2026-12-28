@@ -1,9 +1,10 @@
 # RK3328 and RK3228H system reference
 
 This document covers what holds for every board on the Rockchip RK3328, and on the RK3228H,
-which software treats as the same SoC. It covers the chip's identity, the processor, the
-address map, the I/O voltage domains, the internal Ethernet PHY and the media blocks. The
-[boot firmware](boot-firmware.md) has its own page.
+which software treats as the same SoC. It covers the chip's identity, the processor, the memory
+clock, the address map, the I/O voltage domains, Ethernet, USB and temperature. Other pages cover
+the [boot firmware](boot-firmware.md), the [display](display-reference.md), and the
+[video decoders and GPU](video-reference.md).
 
 Measurements come from one RK3228H board, an [EAIDK-310](eaidk-310/hardware-reference.md).
 Most claims come from source code or a community report, and carry that grade.
@@ -31,8 +32,11 @@ other device trees and other rkbin files.
 
 ## Processor
 
-The SoC has four Cortex-A53 cores in one cluster [source][DTSI]. A boot log from an RK3228H
-reports revision `r0p4`, with the crypto extensions present [reported][YJDWBJ].
+The SoC has four Cortex-A53 cores in one cluster. Each core has 32 KiB of instruction cache and
+32 KiB of data cache, and the cluster shares 256 KiB of L2 [source][DTSI].
+
+An RK3228H reads `0x410fd034` as its main ID, which is a Cortex-A53 at revision `r0p4`. It has
+the AES, SHA-1, SHA-2 and CRC32 instructions [measured, 2026-12-28, 7.4.0][LOG].
 
 Mainline's operating points are [source][DTSI]:
 
@@ -49,7 +53,44 @@ The tree has no point above 1,296 MHz. One community image adds 1,512 MHz at 1.3
 reports that 1.325 V was unstable [reported][BOLESLAW]. That is an overclock of one unit, and
 no safe voltage follows from it.
 
+At the top point, Linux's clock tree takes the CPU clock from the NPLL, at 1,296 MHz [measured,
+2026-12-28, 7.4.0][LOG]. The rate that the cores deliver is not measured.
+
 The tree also gives each core a `CPU_SLEEP` idle state, entered through PSCI [source][DTSI].
+
+## Memory clock and bandwidth
+
+Mainline runs the memory at the clock that the boot firmware sets. Its memory-frequency driver
+serves only the RK3399, and its bandwidth monitor has no RK3328 support [source][LINUX].
+
+The vendor kernel does change it. Its RK3328 tree lists these points, with the voltage of the
+SoC's logic rail [source][VDTSI]:
+
+| Clock | Voltage | State in the vendor tree |
+|---|---|---|
+| 400 MHz | 0.950 V | Disabled |
+| 600 MHz | 1.025 V | Disabled |
+| 786 MHz | 1.075 V | Enabled |
+| 800 MHz | 1.075 V | Enabled |
+| 850 MHz | 1.075 V | Disabled |
+| 933 MHz | 1.100 V | Disabled |
+
+It asks for 786 MHz in normal use, and 933 MHz for 10-bit 4K video. The boot firmware from rkbin
+starts the memory at 333 or 400 MHz, depending on
+[the file](boot-firmware.md#choosing-the-memory-setup-file). So a board can have less than half
+the memory bandwidth under mainline that it has under the vendor kernel [inferred].
+
+With a 32-bit bus, the theoretical peaks are 2.66 GB/s at 333 MHz and 6.40 GB/s at 800 MHz. On a
+board with LPDDR3 at 333 MHz, Linux's clock tree reports the memory PLL at 664 MHz, twice the
+memory clock. The processor fills memory at 2.7 GB/s with the display off, close to the peak
+[measured, 2026-12-28, 7.4.0][LOG].
+
+The display takes its share first. [A 4K60 mode](display-reference.md#the-bandwidth-cost-of-4k)
+leaves the processor about a tenth of that rate at 333 MHz.
+
+A faster clock from the start needs a different memory setup. u-boot's own TPL has LPDDR3
+settings for 800 MHz, which two RK3328 boards use [source][UBOOT]. Whether a given board is
+stable there depends on its memory and its logic voltage, and is not measured.
 
 ## Address map
 
@@ -108,7 +149,9 @@ gpio2 PD0 [source][DTSI]. Those pins are also the only pins of `i2c0`. A board t
 
 u-boot derives a MAC address from the chip's eFuse ID, and writes it to the kernel's device
 tree [source][UBOOT]. It writes to the node that the `ethernet0` alias names. Without that
-alias in the board's tree, Linux chooses a random address at each boot.
+alias in the board's tree, Linux chooses a random address at each boot. With the alias, two
+separate installations on one board had the same address [measured, 2026-12-28, 7.4.0][LOG]. It is
+a locally administered address, not one from a vendor's range.
 
 ## USB
 
@@ -116,36 +159,38 @@ The SoC has a DWC2 OTG port, an EHCI and OHCI host port, and a DWC3 port with US
 [source][DTSI]. One `u2phy` node serves the two USB 2.0 ports. The mainline tree gives the
 DWC3 port no PHY node, so a board only enables `usbdrd3` and supplies VBUS.
 
-## Media and graphics
+## Thermal
 
-| Block | Mainline driver | What it serves |
+The SoC has one temperature zone, read from `tsadc` channel 0. Mainline's trip points are
+[source][DTSI]:
+
+| Trip | Temperature | Effect |
 |---|---|---|
-| Mali-450 GPU | `lima` | OpenGL ES 2.0. The hardware has no Vulkan |
-| `vdec` | `rkvdec` | HEVC, H.264 and VP9 decode |
-| `vpu` | `hantro` | MPEG-2, VP8 and H.264 decode |
-| `h265e` | None | The HEVC encoder has only its IOMMU in the tree |
-| `vop`, `hdmi` | `rockchipdrm` | One display controller and HDMI |
+| `trip-point0` | 70 °C | Passive control starts |
+| `trip-point1` | 85 °C | The target. The CPU and GPU are slowed to hold it |
+| `soc-crit` | 95 °C | Linux shuts down |
 
-Both decoders are enabled in the SoC tree itself [source][DTSI]. Both bind on an RK3228H, and
-so does `lima` [measured, 2026-12-28, 7.4.0][LOG]. The `hantro` variant for this
-SoC declares no encoder, so mainline has no hardware video encoder here [source][LINUX].
+The block's own hardware limit is set to 100 °C. The reference board read 55 °C at light load
+and 62 °C after about five minutes of compression on three threads [measured, 2026-12-28,
+7.4.0][LOG].
 
 ## Sources
 
 Citation keys:
 
 - `[DTSI]`: Linux `arch/arm64/boot/dts/rockchip/rk3328.dtsi` at tag `v7.4`.
-- `[LINUX]`: Linux at tag `v7.4`: `drivers/media/platform/verisilicon/rockchip_vpu_hw.c`
-  (`rk3328_vpu_variant`) and `drivers/media/platform/rockchip/rkvdec/rkvdec.c`
-  (`rk3328_rkvdec_variant`).
+- `[LINUX]`: Linux at tag `v7.4`: `drivers/devfreq/rk3399_dmc.c` and
+  `drivers/devfreq/event/rockchip-dfi.c`.
+- `[VDTSI]`: `rk3328.dtsi` from the EAIDK-310 vendor's 4.4.167 kernel source package
+  (`dmc`, `dmc_opp_table`).
 - `[IODOMAIN]`: Linux `drivers/soc/rockchip/io-domain.c` at tag `v7.4`
   (`soc_data_rk3328`, `rk3328_iodomain_init`).
 - `[UBOOT]`: u-boot at tag `v2026.10`: `arch/arm/mach-rockchip/board.c`
-  (`rockchip_setup_macaddr`), `boot/fdt_support.c` (`fdt_fixup_ethernet`) and
-  `tools/rkcommon.c`.
+  (`rockchip_setup_macaddr`), `boot/fdt_support.c` (`fdt_fixup_ethernet`), `tools/rkcommon.c`
+  and `arch/arm/dts/rk3328-sdram-lpddr3-1600.dtsi`, with the files that include it.
 - `[TFA]`: Trusted Firmware-A at tag `v2.16.0`, `plat/rockchip/rk3328`.
-- `[LOG]`: a serial console capture of the reference EAIDK-310 under Linux 7.4.0, 2026-12-28,
-  kept outside this repository.
+- `[LOG]`: serial console and shell captures of the reference EAIDK-310 under Linux 7.4.0,
+  2026-12-28, kept outside this repository.
 - `[YJDWBJ]`: github.com/yjdwbj/rockchip-eaidk-310 at commit `4e4ee3d`, with a serial log and
   `lscpu` output from an EAIDK-310.
 - `[BOLESLAW]`: github.com/theboleslaw/eaidk-310-deb at commit `32a5982`.

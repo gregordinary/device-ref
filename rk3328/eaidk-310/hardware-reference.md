@@ -8,12 +8,14 @@ firmware.
 Wiring comes from the schematic, and is checked against the factory device tree where both
 state a fact. Measurements come from one reference unit. The SoC documents cover what holds for every RK3328 board:
 
-- The [system reference](../system-reference.md): the processor, address map, I/O domains and
-  media blocks
+- The [system reference](../system-reference.md): the processor, memory clock, address map and
+  I/O domains
 - The [boot firmware](../boot-firmware.md): the boot order, the boot chains and the rkbin files
+- The [display](../display-reference.md) and [video and GPU](../video-reference.md) references
 
 [Corrections and gotchas](corrections-and-gotchas.md) lists published device-tree values that
-the schematic contradicts.
+the schematic contradicts. The [enablement status](mainline-enablement-status.md) lists what
+mainline Linux drives.
 
 ## Overview
 
@@ -74,11 +76,23 @@ Both are the schematic's parts [source][SCH]. The reference unit's eMMC names it
 not the Samsung part [measured, 2026-12-28][LOG]. One community unit reports the same name
 [reported][LJJ13]. It runs in HS200 mode under the factory kernel [measured, 2026-12-28,
 4.4.167][LOG], and under mainline: 150 MHz, 8 bits wide, 1.8 V signalling [measured,
-2026-12-28, 7.4.0][LOG]. Mainline logs `Data timeout, state 3` once or twice while it sets the
-eMMC up, and the eMMC then works [measured, 2026-12-28, 7.4.0][LOG].
+2026-12-28, 7.4.0][LOG].
+
+Sequential transfers of 256 MiB or more, past the page cache, ran at these rates [measured,
+2026-12-28, 7.4.0][LOG]:
+
+| Transfer | Rate | Display |
+|---|---|---|
+| eMMC write | 45.7 MB/s | Off |
+| eMMC read | 40.0 MB/s | 3840x2160 at 60 Hz |
+
+That display mode [slows the whole board](../display-reference.md#the-bandwidth-cost-of-4k), so
+the read rate is a lower bound.
 
 The rkbin DDR setup reports LPDDR3 at 333 MHz, 32 bits wide, one chip select, 1024 MB
-[measured, 2026-12-28][LOG].
+[measured, 2026-12-28][LOG]. The schematic's memory part is rated for 933 MHz, and the factory
+device tree enables the vendor kernel's [memory clock driver](../system-reference.md#memory-clock-and-bandwidth)
+[source][SCH][VDTS]. The clock that the factory system reaches is not on record.
 
 Linux on one unit sees memory from `0x00200000` to `0x3fffffff` [reported][YJDWBJ].
 
@@ -94,6 +108,9 @@ The slot is on `sdmmc`, with card detect [source][SCH].
 The pin that selects the I/O voltage has a pull-up inside the SoC, so the bus starts at 3.3 V.
 The same rail feeds the SoC's `vccio3` domain. The board therefore has the wiring for UHS
 modes, but no unit is on record using them.
+
+In high-speed mode, at 50 MHz and 4 bits, a card read at 21.5 MB/s with a 4K60 display on
+[measured, 2026-12-28, 7.4.0][LOG]. The mode's limit is 25 MB/s.
 
 ## I/O domains
 
@@ -123,8 +140,10 @@ are GPIOs, active high:
 The PHY's own LED outputs are not used. Gpio2 PD0 and PD1, where mainline puts them by default,
 are `i2c0` on the 40-pin header.
 
-The port gets an address by DHCP and reaches the internet under mainline [measured, 2026-12-28,
-7.4.0][LOG]. Throughput is not measured.
+Under mainline the port links at 100 Mb/s full duplex, and gets an address by DHCP. A 7.8 GB copy
+over SSH averaged 11.5 MB/s, which is close to the link's limit. Earlier transfers of about
+550 MB, in both directions, had no interface errors and no retransmitted packets [measured,
+2026-12-28, 7.4.0][LOG].
 
 ## USB
 
@@ -195,8 +214,11 @@ answers over its UART, as BCM4345C0. Neither had its firmware file, so neither g
 HDMI is wired in full, with DDC, hot-plug detect and CEC [source][SCH]. The connector's 5 V
 comes from `VCC_SYS` through a diode, and has no switch.
 
-Mainline drives a 4K monitor at 3840x2160 and 60 Hz, with a 594 MHz pixel clock, and reads its
-EDID [measured, 2026-12-28, 7.4.0][LOG].
+Mainline drives a 4K monitor at 3840x2160 and 60 Hz, and reads its EDID [measured, 2026-12-28,
+7.4.0][LOG]. At that mode the display
+[takes most of the memory bandwidth](../display-reference.md#the-bandwidth-cost-of-4k), and the
+board becomes much slower. One start took 77 s with a 4K monitor attached, and starts without one
+took 40 and 41 s [measured, 2026-12-28, 7.4.0][LOG].
 
 ## Audio
 
@@ -206,6 +228,9 @@ The SoC's codec feeds two outputs [source][SCH]:
 - An AW8155 amplifier, to header pins 39 and 40.
 
 The mute line is the SoC's `GPIO_MUTE` pin, which mainline exposes as `grf_gpio` line 0.
+
+Mainline registers one sound card for the codec and one for HDMI. Each accepts a 48 kHz stereo
+stream [measured, 2026-12-28, 7.4.0][LOG]. Nobody has listened to either.
 
 ## Buttons and LEDs
 
@@ -293,6 +318,29 @@ eMMC. It then starts mainline u-boot 2024.07-rc1, which boots an extlinux menu f
 
 So mainline u-boot also runs behind a Rockchip miniloader.
 
+### A late press of Maskrom
+
+The button has to be down when Reset is released. In one start the factory miniloader was
+already running when it was pressed. The miniloader could no longer read the eMMC, and logged a
+long run of `SDC ERR` and `emmc reinit` lines. It ended in its USB mode, with `UsbHook` on the
+console [measured, 2026-12-28][LOG]. Press Reset again with the button held.
+
+The miniloader also tries to repair a partition table that it cannot read. In that start it logged
+`recovery gpt fail!`, and the four factory partitions were intact afterwards [measured,
+2026-12-28][LOG].
+
+### Mainline on the eMMC
+
+An image laid out for the mainline chain can replace the factory system. It is written to the
+eMMC's main area, from a system that runs from the card. Both hardware boot partitions of the
+reference unit were empty, so the factory loader does not use them [measured, 2026-12-28][LOG].
+
+The board then starts u-boot 2026.10 and Linux 7.4.0 from the eMMC, with no card and no button
+[measured, 2026-12-28, 7.4.0][LOG]. Holding Maskrom through reset still starts the card.
+
+Writing the image erases the factory system. The eMMC is 7,818,182,656 bytes, so read all of it
+first if the factory system has to come back.
+
 ## Entering maskrom
 
 1. Connect the micro-USB port to a computer.
@@ -305,8 +353,10 @@ a loader first: the BootROM starts that instead of USB [measured, 2026-12-28][LO
 ## Not verified
 
 - UHS modes on the microSD slot.
-- Audible sound under mainline. Both sound cards register and accept a stream.
+- Audible sound under mainline.
 - A SuperSpeed device in the USB 3.0 port under mainline.
+- Which system starts with mainline u-boot on the eMMC and a bootable card in the slot.
+- The memory above 333 MHz.
 
 ## Sources
 
@@ -319,9 +369,9 @@ Citation keys:
 - `[FW]`: the vendor's Fedora 28 images V1.1.4, V1.1.5 and V1.2.0, inspected: the loader, the
   partition table, u-boot's environment and the root filesystem. SHA-256 of the V1.2.0
   archive starts with `eaffc9f9`.
-- `[LOG]`: serial console captures of the reference unit, 2026-12-28. They hold a start of its
-  factory firmware and three starts of u-boot 2026.10 and Linux 7.4.0 from a card. They are kept
-  outside this repository.
+- `[LOG]`: serial console and shell captures of the reference unit, 2026-12-28. They hold starts
+  of its factory firmware, three starts of u-boot 2026.10 and Linux 7.4.0 from a card, and one from
+  the eMMC. They are kept outside this repository.
 - `[LINUX]`: Linux at tag `v7.4`: `arch/arm64/boot/dts/rockchip`,
   `Documentation/devicetree/bindings/arm/rockchip.yaml` and `drivers/clk/clk-rk808.c`.
 - `[LJJ13]`: github.com/ljj13/EAIDK-310 at commit `cd68a7a`.

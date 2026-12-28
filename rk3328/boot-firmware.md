@@ -88,11 +88,16 @@ target of its own, as long as the kernel's device tree is named separately.
 
 That target builds at `v2026.10` with `rk322xh_bl31_v1.49.elf` and
 `rk322xh_ddr_333MHz_v1.22.bin`. The first loader is about 130 KiB, and `u-boot.itb` is about
-840 KiB. The combination starts an RK3228H from an SD card, with 1 GB of LPDDR3 [measured,
-2026-12-28][LOG].
+840 KiB. The combination starts an RK3228H with 1 GB of LPDDR3, from an SD card and from eMMC
+[measured, 2026-12-28][LOG].
 
 Its SPL loads `u-boot.itb` from the device it started from, then tries SD, then eMMC
-[source][UBOOT].
+[source][UBOOT]. The console shows which one it used: `Trying to boot from MMC1` is the eMMC, and
+`MMC2` is the SD card [measured, 2026-12-28][LOG].
+
+u-boot itself then looks for an operating system on SD before eMMC, whichever device it started
+from [source][UBOOT]. With this u-boot on the eMMC, a bootable card therefore starts without any
+button [expected].
 
 ## Sources
 
@@ -100,13 +105,14 @@ Citation keys:
 
 - `[UBOOT]`: u-boot at tag `v2026.10`: `arch/arm/mach-rockchip/rk3328/rk3328.c`
   (`boot_devices`), `arch/arm/dts/rk3328-u-boot.dtsi`, `arch/arm/dts/rk3328-generic.dts`, the
-  `rk3328-sdram-*.dtsi` files, `configs/generic-rk3328_defconfig` and `tools/rkcommon.c`.
+  `rk3328-sdram-*.dtsi` files, `configs/generic-rk3328_defconfig`,
+  `include/configs/rockchip-common.h` (`BOOT_TARGETS`) and `tools/rkcommon.c`.
 - `[RKBIN]`: github.com/rockchip-linux/rkbin at commit `3e288fe`: `bin/rk33` and
   `RKTRUST/RK3328TRUST.ini`.
 - `[SCH]`: the EAIDK-310 schematic's note on its SD card sheet. See the
   [board reference](eaidk-310/hardware-reference.md#sources).
-- `[LOG]`: a serial console capture of the reference EAIDK-310, 2026-12-28. It holds a start of its
-  factory firmware, then a start of u-boot 2026.10 and Linux 7.4.0 from a card. It is kept
+- `[LOG]`: serial console captures of the reference EAIDK-310, 2026-12-28. They hold starts of its
+  factory firmware, and of u-boot 2026.10 and Linux 7.4.0 from a card and from eMMC. They are kept
   outside this repository.
 - `[PINE64]`: a post on the Pine64 forum about the ROCK64, an RK3328 board:
   forum.pine64.org, thread 6566.

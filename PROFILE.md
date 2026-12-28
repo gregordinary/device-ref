@@ -76,6 +76,8 @@ Claims that are true only inside a boundary:
   rests on that board unless the text says otherwise.
 - A Veyron measurement comes from one C201. A claim about minnie or mickey is `[source]`
   unless it names other evidence.
+- An RK3328 or RK3228H measurement comes from one board, the EAIDK-310, whose chip is the
+  RK3228H. A claim stated for the SoC rests on that board unless the text says otherwise.
 - An AN7581, MT7996 or EFR32MG21 claim rests on one board, the Gemtek W1700K, unless the
   text says otherwise. Until a reference unit is measured, those documents carry `[source]`,
   `[consensus]` and `[reported]` claims only. A boot log or command output that a community
@@ -142,6 +144,9 @@ to it.
 | The Veyron boot chain, the payload budget, the factory eMMC layout | `rk3288/veyron/boot-chain.md` |
 | The Veyron initramfs driver chains and the panic timeout | `rk3288/veyron/white-screen.md` |
 | The RK3288 VOP and HDMI ceilings | `rk3288/display-reference.md` |
+| The RK3328 and RK3228H identity, CPU, address map, I/O domains, Ethernet, USB and media blocks | `rk3328/system-reference.md` |
+| The RK3328 boot order, boot chains and rkbin files | `rk3328/boot-firmware.md` |
+| The EAIDK-310 parts, power, ports, pins, header, console and factory firmware | `rk3328/eaidk-310/hardware-reference.md` |
 | The AN7581 CPU, operating points, boot security, address map, UARTs, pin mux, PCIe, thermal and crypto | `an7581/system-reference.md` |
 | The AN7581 GDMs, QDMA, switch, PCS blocks, PPE, NPU and network errata | `an7581/network-reference.md` |
 | The W1700K revisions, parts, ports, radios, console, power and GPIO assignments | `an7581/gemtek-w1700k/hardware-reference.md` |
@@ -207,7 +212,9 @@ snmp, ztp, mqtt, tftp, telnet, gbk, ge1, xe1, sfp, mstp, kt-nos, goodtop, liangu
 mokerlink, boardmodel, modelname, boardid, sysid, rtl8239, rtl8239c, rtl8261, rtl8264b, rtl8231,
 adt7476, uimage, squashfs, usxgmii, lan1, lan8, qualcomm, ipq5332, ipq5312, ipq53xx, ipq95xx,
 qualcommbe, qcn6432, qca8081, ath12k, wiphy, bootipq, qsee, sbl, tme, smem, socinfo, qfprom, tlmm,
-tcsr, blsp, qpic, q6, qmi, gicv2m, slate, be3600, st7789p3, cst816s, noled, rfa-0, rfa-1.*
+tcsr, blsp, qpic, q6, qmi, gicv2m, slate, be3600, st7789p3, cst816s, noled, rfa-0, rfa-1, rk3328,
+rk3228h, rk3228, rk322x, rk322xh, rk805, eaidk-310, eaidk-610, openailab, miniloader, lima, gmac2phy,
+gmac2io, usbdrd3, vccio1, vccio2, vccio3, vccio4, vccio5, vccio6, pmuio, saradc.*
 
 <!-- prose-lint: on -->
 

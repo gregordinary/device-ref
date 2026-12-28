@@ -1,8 +1,8 @@
 # device-ref
 
 Hardware reference for a set of SoCs, board families, boards and discrete chips. The SoCs are
-Rockchip's RK3288, RK3576 and RK3588, the Airoha AN7581, Qualcomm's IPQ5332 and Realtek's RTL930x
-switch SoCs.
+Rockchip's RK3288, RK3328, RK3576 and RK3588, the Airoha AN7581, Qualcomm's IPQ5332 and Realtek's
+RTL930x switch SoCs.
 The discrete chips are the
 MediaTek MT7996 Wi-Fi chip and the Silicon Labs EFR32MG21 radio.
 
@@ -31,6 +31,17 @@ The tree is ordered by SoC > Family > Board, with a folder of its own for each d
 | [`rk3288/veyron/white-screen.md`](rk3288/veyron/white-screen.md) | The white screen after Ctrl+U: its causes and how to tell them apart |
 | [`rk3288/veyron/wifi-firmware.md`](rk3288/veyron/wifi-firmware.md) | The BCM4354 Wi-Fi and Bluetooth firmware |
 | [`rk3288/veyron/asus-c201/hardware-reference.md`](rk3288/veyron/asus-c201/hardware-reference.md) | The ASUS Chromebook C201 |
+
+### RK3328
+
+The RK3328 documents also cover the RK3228H, which software treats as the same SoC.
+
+| Document | Subject |
+|---|---|
+| [`rk3328/system-reference.md`](rk3328/system-reference.md) | Chip identity, the CPU and its operating points, the address map, I/O domains, Ethernet, USB and the media blocks |
+| [`rk3328/boot-firmware.md`](rk3328/boot-firmware.md) | The boot order, the vendor and mainline boot chains, and the rkbin files |
+| [`rk3328/eaidk-310/hardware-reference.md`](rk3328/eaidk-310/hardware-reference.md) | The OPEN AI LAB EAIDK-310: parts, power, ports, pins, header, console and factory firmware |
+| [`rk3328/eaidk-310/corrections-and-gotchas.md`](rk3328/eaidk-310/corrections-and-gotchas.md) | Published EAIDK-310 device-tree values that are wrong, and board traps |
 
 ### RK3576
 

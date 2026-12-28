@@ -338,6 +338,9 @@ reference unit were empty, so the factory loader does not use them [measured, 20
 The board then starts u-boot 2026.10 and Linux 7.4.0 from the eMMC, with no card and no button
 [measured, 2026-12-28, 7.4.0][LOG]. Holding Maskrom through reset still starts the card.
 
+With a bootable card in the slot, this u-boot starts the card's system, and needs no button
+[measured, 2026-12-28][LOG].
+
 Writing the image erases the factory system. The eMMC is 7,818,182,656 bytes, so read all of it
 first if the factory system has to come back.
 
@@ -355,7 +358,6 @@ a loader first: the BootROM starts that instead of USB [measured, 2026-12-28][LO
 - UHS modes on the microSD slot.
 - Audible sound under mainline.
 - A SuperSpeed device in the USB 3.0 port under mainline.
-- Which system starts with mainline u-boot on the eMMC and a bootable card in the slot.
 - The memory above 333 MHz.
 
 ## Sources

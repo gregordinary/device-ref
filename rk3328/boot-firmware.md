@@ -96,8 +96,8 @@ Its SPL loads `u-boot.itb` from the device it started from, then tries SD, then 
 `MMC2` is the SD card [measured, 2026-12-28][LOG].
 
 u-boot itself then looks for an operating system on SD before eMMC, whichever device it started
-from [source][UBOOT]. With this u-boot on the eMMC, a bootable card therefore starts without any
-button [expected].
+from [source][UBOOT]. With this u-boot on the eMMC, a bootable card starts without any button
+[measured, 2026-12-28][LOG].
 
 ## Sources
 

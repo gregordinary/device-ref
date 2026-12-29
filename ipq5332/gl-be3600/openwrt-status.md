@@ -15,7 +15,7 @@ Three public repositories publish images:
 |---|---|---|
 | [`fivefold3/openwrt-gl-be3600`](https://github.com/fivefold3/openwrt-gl-be3600) | `v1.0` (2026-09-25) | The first port |
 | [`SkeLLLa/openwrt-gl-be3600`](https://github.com/SkeLLLa/openwrt-gl-be3600) | `be3600-20261223.2` (2026-12-24) | The same port on a newer base |
-| [`gregordinary/gl-be3600-firmware`](https://github.com/gregordinary/gl-be3600-firmware) | `v2026.12.27` (2026-12-27) | Patches on the main commit above, with Wi-Fi firmware 1.6-01342 [source][FW] |
+| [`gregordinary/gl-be3600-firmware`](https://github.com/gregordinary/gl-be3600-firmware) | `v2026.12.28` (2026-12-28) | Patches on main commit `00b7606518cb` (2026-12-28), with Wi-Fi firmware 1.6-01342 [source][FW] |
 
 The reference unit has run the plain image of the second, with Linux 6.18.55
 [measured, 2026-12-26][OWPROBE]. That image drives the 5 GHz radio with an `ath12k` change of its
@@ -123,7 +123,7 @@ Citation keys:
 - `[J10]`: pull request 10 of the public repository `JiaY-shi/openwrt` on GitHub, "qualcommbe: add
   GL.iNet GL-BE3600 (Slate 7) support", at commit `69f1aa75c7b2`, as of 2026-12-26.
 - `[FW]`: `source.conf` and `README.md` in the public repository `gregordinary/gl-be3600-firmware` on
-  GitHub, at tag `v2026.12.27`.
+  GitHub, at tag `v2026.12.28`.
 - `[LNX]`: Linux mainline at commit `a79543c10b20` (2026-12-24). The QCN6432 support is complete at
   commit `ffa3eaf61775`.
 

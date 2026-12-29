@@ -5,8 +5,14 @@ Rockchip RK3228H. Its schematic is by Beiqi (`beiqicloud.com`), titled `EAIDK310
 version V0.1 of 2019-05-08. This document states the board's wiring, parts, limits and factory
 firmware.
 
+Rockchip sells the RK3228H beside the RK3328, and software treats the two as one SoC. The board
+runs on the RK3328's device tree, drivers and boot firmware platform, so its pages are in the
+`rk3328` folder. The [system reference](../system-reference.md#identity) has the evidence. The
+RK3228H is not the RK3228, which is a 32-bit part.
+
 Wiring comes from the schematic, and is checked against the factory device tree where both
-state a fact. Measurements come from one reference unit. The SoC documents cover what holds for every RK3328 board:
+state a fact. Measurements come from one reference unit. The SoC documents cover what holds for
+every RK3328 and RK3228H board:
 
 - The [system reference](../system-reference.md): the processor, memory clock, address map and
   I/O domains

@@ -2,7 +2,8 @@
 
 This page states what mainline Linux drives on the EAIDK-310, one row per subsystem, and what the
 factory kernel does where that is on record. The [hardware reference](hardware-reference.md)
-states what the board is, and the RK3328 references state what the SoC blocks do.
+states what the board is, and the RK3328 references state what the SoC blocks do. The board's chip
+is an RK3228H, which [mainline treats as an RK3328](../system-reference.md#identity).
 
 ## Conditions
 
